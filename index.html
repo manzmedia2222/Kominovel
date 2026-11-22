@@ -1678,6 +1678,7 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 <button type="button" class="nav-bottom-item kn-topitem" data-nav="home" onclick="navTo('home')">Beranda</button>
 <button type="button" class="nav-bottom-item kn-topitem" data-nav="creator" onclick="navTo('creator')">Dashboard Kreator</button>
 <button type="button" class="nav-bottom-item kn-topitem" data-nav="jadi-kreator" onclick="navTo('jadi-kreator')">Jadi Kreator</button>
+<button type="button" class="nav-bottom-item kn-topitem" data-nav="komunitas" onclick="navTo('komunitas')"><i class="fas fa-users mr-1"></i>Komunitas</button>
 <button type="button" class="kn-topitem kn-topmore" onclick="openMobileNav()" aria-label="Buka menu lengkap"><i class="fas fa-grip"></i> Lainnya</button>
 </nav>
 <div class="flex items-center gap-2">
@@ -3467,6 +3468,7 @@ const NAV_MAP = [
   { id:'kritik', icon:'fa-envelope', label:'Kritik & Saran' },
   { id:'profil', icon:'fa-user-circle', label:'Profil' },
   { id:'about-dev', icon:'fa-code', label:'Tentang', color:'text-sky-400' },
+  { id:'komunitas', icon:'fa-users', label:'Komunitas', color:'text-emerald-400' },
   { id:'muan', icon:'fa-crown', label:'Admin Panel', color:'text-amber-400', roleCheck:() => isAdminUser(userProfile) }
 ];
 function updateActiveNav() {
@@ -5534,7 +5536,55 @@ window.__komiSkeleton = function () {
       ${Array.from({length:8}).map(()=>'<div class="skel-bar" style="height:170px;border-radius:12px"></div>').join('')}
     </div></div>`;
 };
+let communitySettingsUnsub = null;
+
+function validCommunityLink(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+  } catch (e) { return ''; }
+}
+
+async function renderCommunityPage(container) {
+  container.innerHTML = `<section class="max-w-2xl mx-auto card-anim">
+    <div class="mb-6 text-center">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4"><i class="fas fa-users text-3xl text-emerald-400"></i></div>
+      <p class="text-xs font-black tracking-[.2em] text-emerald-400 mb-2">KOMINOVEL COMMUNITY</p>
+      <h2 class="text-2xl md:text-3xl font-black">Komunitas KomiNovel</h2>
+      <p class="text-sm text-slate-400 mt-2">Terhubung dengan pembaca, penulis, dan komikus KomiNovel.</p>
+    </div>
+    <div id="communityLinkList" class="grid gap-3">
+      <div class="card-bg rounded-2xl p-5 text-center text-sm text-slate-400"><i class="fas fa-circle-notch fa-spin mr-2"></i>Memuat tautan komunitas...</div>
+    </div>
+  </section>`;
+  const target = document.getElementById('communityLinkList');
+  const renderLinks = (data = {}) => {
+    const group = validCommunityLink(data.groupUrl || 'https://chat.whatsapp.com/HskcrYy3nrR7dG3qkI0T0k');
+    const channel = validCommunityLink(data.channelUrl || 'https://whatsapp.com/channel/0029Vb95Rol8vd1TjvMvYT2p');
+    const cards = [
+      { label:'Grup WhatsApp', desc:'Bergabung untuk berdiskusi dan berinteraksi dengan anggota komunitas.', url:group, icon:'fab fa-whatsapp', cls:'from-green-600 to-emerald-700' },
+      { label:'Saluran WhatsApp', desc:'Ikuti informasi, pengumuman, dan kabar terbaru dari KomiNovel.', url:channel, icon:'fas fa-bullhorn', cls:'from-sky-600 to-blue-700' }
+    ];
+    target.innerHTML = cards.map(item => `<article class="card-bg rounded-2xl p-5 flex items-center gap-4">
+      <div class="w-12 h-12 rounded-xl bg-gradient-to-br ${item.cls} flex items-center justify-center text-white text-2xl flex-shrink-0"><i class="${item.icon}"></i></div>
+      <div class="flex-1 min-w-0"><h3 class="font-black">${item.label}</h3><p class="text-xs text-slate-400 mt-1">${item.desc}</p></div>
+      ${item.url ? `<a href="${escAttr(item.url)}" target="_blank" rel="noopener noreferrer" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs px-4 py-2.5 rounded-full whitespace-nowrap">Gabung <i class="fas fa-arrow-up-right-from-square ml-1"></i></a>` : '<span class="text-xs text-slate-500">Belum tersedia</span>'}
+    </article>`).join('');
+  };
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'community'));
+    renderLinks(snap.exists() ? snap.data() : {});
+  } catch (e) { renderLinks({}); }
+  if (communitySettingsUnsub) { try { communitySettingsUnsub(); } catch(e){} }
+  communitySettingsUnsub = onSnapshot(doc(db, 'settings', 'community'), snap => {
+    if (document.getElementById('communityLinkList')) renderLinks(snap.exists() ? snap.data() : {});
+  }, err => console.warn('Gagal memantau tautan komunitas:', err));
+}
+
 async function renderPage() {
+  if (communitySettingsUnsub) { try { communitySettingsUnsub(); } catch(e){} communitySettingsUnsub = null; }
   if (currentResumeBanner) { try { currentResumeBanner.remove(); } catch(e){} currentResumeBanner = null; }
   if (isFullscreenReader) {
     isFullscreenReader = false; document.body.style.overflow = '';
@@ -5651,6 +5701,7 @@ async function renderPage() {
   else if (hash === 'kritik') await renderKritikSaran(main);
   else if (hash === 'notifikasi') await renderV111NotificationsPage(main);
   else if (hash === 'profil') await renderProfil(main);
+  else if (hash === 'komunitas') await renderCommunityPage(main);
   else if (hash === 'about-dev') await renderAboutDev(main);
   else await renderHome(main);
 }
@@ -9246,6 +9297,17 @@ async function renderAdminPanel(container) {
         </div>
       </div>
 
+      <!-- ===== PENGATURAN KOMUNITAS ===== -->
+      <div class="card-bg rounded-2xl p-6 mb-4 max-w-lg mx-auto card-anim">
+        <h3 class="font-black text-lg mb-2"><i class="fas fa-users text-emerald-400 mr-2"></i>Link Komunitas</h3>
+        <p class="text-xs text-slate-400 mb-4">Ubah tautan grup dan saluran WhatsApp. Perubahan akan langsung tampil ke semua pengunjung tanpa perlu memperbarui website.</p>
+        <label class="block text-sm font-semibold mb-1">Link Grup WhatsApp</label>
+        <input id="communityGroupUrl" type="url" placeholder="https://chat.whatsapp.com/..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm mb-3">
+        <label class="block text-sm font-semibold mb-1">Link Saluran WhatsApp</label>
+        <input id="communityChannelUrl" type="url" placeholder="https://whatsapp.com/channel/..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">
+        <button id="saveCommunityLinks" class="mt-4 w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-full transition"><i class="fas fa-save mr-2"></i>Simpan Link Komunitas</button>
+      </div>
+
       <!-- ===== VERSION INFO ===== -->
       <div class="card-bg rounded-2xl p-6 max-w-lg mx-auto card-anim">
         <h3 class="font-bold mb-4">Info & Setting</h3>
@@ -9263,6 +9325,25 @@ async function renderAdminPanel(container) {
         <button id="saveSettings" class="mt-4 w-full bg-amber-500 text-black font-bold py-2 rounded-full hover:scale-105 transition">Simpan</button>
       </div>
     </div>`;
+    try {
+      const communitySnap = await getDoc(doc(db, 'settings', 'community'));
+      const communityData = communitySnap.exists() ? communitySnap.data() : {};
+      document.getElementById('communityGroupUrl').value = communityData.groupUrl || 'https://chat.whatsapp.com/HskcrYy3nrR7dG3qkI0T0k';
+      document.getElementById('communityChannelUrl').value = communityData.channelUrl || 'https://whatsapp.com/channel/0029Vb95Rol8vd1TjvMvYT2p';
+    } catch (e) { console.warn('Gagal memuat link komunitas:', e); }
+    document.getElementById('saveCommunityLinks').onclick = async () => {
+      const groupUrl = document.getElementById('communityGroupUrl').value.trim();
+      const channelUrl = document.getElementById('communityChannelUrl').value.trim();
+      const validInput = value => !value || !!validCommunityLink(value);
+      if (!validInput(groupUrl) || !validInput(channelUrl)) { showToast('Link harus menggunakan alamat http:// atau https:// yang valid'); return; }
+      const btn = document.getElementById('saveCommunityLinks');
+      btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i>Menyimpan...';
+      try {
+        await setDoc(doc(db, 'settings', 'community'), { groupUrl, channelUrl, updatedAt: serverTimestamp(), updatedBy: currentUser?.uid || '' }, { merge: true });
+        showToast('Link komunitas berhasil diperbarui untuk semua pengunjung');
+      } catch (e) { console.error(e); showToast('Gagal menyimpan link. Periksa izin Firestore.'); }
+      finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save mr-2"></i>Simpan Link Komunitas'; }
+    };
     document.getElementById('saveSettings').onclick = () => {
       localStorage.setItem('adminWA', document.getElementById('adminWANumber').value.trim());
       showToast('Disimpan');
