@@ -1677,6 +1677,21 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 .komik-pager button:disabled{opacity:.35;cursor:default}
 .reader-fullscreen .reader-images.mode-geser{height:calc(100dvh - 190px)}
 </style>
+
+<style id="komi-floating-styles">
+#komiFloatRoot{position:fixed;right:18px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:99990;font-family:Inter,system-ui,sans-serif}
+#komiFloatToggle{width:76px;height:76px;border:0;background:transparent;padding:0;cursor:pointer;filter:drop-shadow(0 7px 13px #0009);transition:transform .2s}
+#komiFloatToggle:hover{transform:translateY(-4px) scale(1.04)}
+#komiFloatToggle img{width:100%;height:100%;object-fit:contain}
+#komiFloatPanel{position:absolute;right:0;bottom:86px;width:min(340px,calc(100vw - 28px));max-height:min(72vh,620px);overflow:auto;background:#171727;border:1px solid rgba(251,191,36,.35);border-radius:22px;box-shadow:0 18px 60px #000b;padding:16px;color:#f8fafc;opacity:0;visibility:hidden;transform:translateY(12px) scale(.97);transform-origin:bottom right;transition:.22s ease}
+#komiFloatPanel.open{opacity:1;visibility:visible;transform:translateY(0) scale(1)}
+.komi-float-head{display:flex;align-items:center;gap:11px;margin-bottom:14px}.komi-float-head img{width:58px;height:58px;object-fit:contain;background:#24243a;border-radius:16px}.komi-float-action{display:flex;align-items:center;gap:11px;width:100%;padding:12px 13px;margin-top:8px;border:1px solid #34344b;border-radius:14px;background:#202035;color:#f8fafc;text-align:left;font-weight:700;font-size:13px;cursor:pointer}.komi-float-action:hover{border-color:#fbbf24;background:#292941}.komi-float-action i{width:22px;text-align:center;color:#fbbf24;font-size:16px}.komi-float-close{margin-left:auto;background:#303047;color:#cbd5e1;border-radius:50%;width:30px;height:30px;font-size:18px}
+#komiFeedbackForm{display:none;margin-top:12px;padding:12px;border-radius:15px;background:#10101d;border:1px solid #34344b}#komiFeedbackForm.show{display:block}#komiFeedbackForm input,#komiFeedbackForm select,#komiFeedbackForm textarea,#komiContactSelect{width:100%;background:#24243a;border:1px solid #41415a;border-radius:10px;padding:10px;color:#f8fafc;font-size:13px;margin-top:7px}#komiFeedbackForm textarea{min-height:100px;resize:vertical}#komiFeedbackSend{width:100%;margin-top:9px;background:#16a34a;color:white;font-weight:800;padding:11px;border-radius:11px}
+#komiLoadingArt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px 12px 28px;text-align:center;min-height:220px}#komiLoadingArt img{width:min(190px,48vw);height:155px;object-fit:contain;filter:drop-shadow(0 8px 18px #0006)}#komiLoadingArt .komi-loading-ring{width:30px;height:30px;border:3px solid rgba(251,191,36,.22);border-top-color:#fbbf24;border-right-color:#fbbf24;border-radius:50%;animation:komiLoadSpin .8s linear infinite}@keyframes komiLoadSpin{to{transform:rotate(360deg)}}
+@media(max-width:480px){#komiFloatRoot{right:10px;bottom:calc(78px + env(safe-area-inset-bottom))}#komiFloatToggle{width:66px;height:66px}#komiFloatPanel{bottom:76px}}
+@media(prefers-reduced-motion:reduce){#komiFloatPanel,#komiFloatToggle{transition:none}#komiLoadingArt .komi-loading-ring{animation-duration:2s}}
+</style>
+
 </head><body class="min-h-screen">
 
 <div id="app" class="max-w-7xl mx-auto p-3 md:p-4 pb-24">
@@ -3685,7 +3700,6 @@ async function checkBirthdays() {
 // ============================================================
 const NAV_MAP = [
   { id:'bookmark', icon:'fa-bookmark', label:'Bookmark' },
-  { id:'kritik', icon:'fa-envelope', label:'Kritik & Saran' },
   { id:'profil', icon:'fa-user-circle', label:'Profil' },
   { id:'about-dev', icon:'fa-code', label:'Tentang', color:'text-sky-400' },
   { id:'komunitas', icon:'fa-users', label:'Komunitas', color:'text-emerald-400' },
@@ -5155,6 +5169,7 @@ async function signInWithGoogle() {
 }
 async function signInAsGuest() { try { await signInAnonymously(auth); showToast('Guest masuk'); } catch (e) { showToast('Gagal: ' + e.message); } }
 async function logout() {
+  if (!confirm('Yakin keluar dari akunmu?')) return false;
   try { await pushDetachToken(); } catch (e) {}
   await signOut(auth);
   notifPrivateUnsubs.forEach(u => { try { u(); } catch(e){} });
@@ -5168,6 +5183,7 @@ async function logout() {
   if (usersCacheUnsub) { try { usersCacheUnsub(); } catch(e){} usersCacheUnsub = null; }
   if (birthdayCheckInterval) clearInterval(birthdayCheckInterval);
   showToast('Keluar');
+  return true;
 }
 
 async function adminLogin(email, pass) {
@@ -5205,8 +5221,8 @@ async function adminLogin(email, pass) {
 }
 
 async function adminLogout() {
-  await logout();
-  navTo('home');
+  const done = await logout();
+  if (done) navTo('home');
 }
 
 async function addExp(amount) {
@@ -5751,10 +5767,11 @@ async function renderV111NotificationsPage(container) {
 // ============================================================
 window.__komiSkeleton = function () {
   return `<div class="komi-skel" aria-busy="true">
+    <div id="komiLoadingArt"><img src="https://i.ibb.co.com/FL2KCH1M/0ae5b482-8d59-435a-8213-47533faa4697.png" alt="Komi sedang menunggu halaman dimuat"><div class="komi-loading-ring" aria-label="Memuat"></div><p style="font-size:12px;color:#a1a1aa;font-weight:700">Komi sedang menyiapkan halaman...</p></div>
     <div class="skel-bar" style="height:22px;width:55%;margin:0 auto 14px"></div>
-    <div class="skel-bar" style="height:150px;border-radius:16px;margin-bottom:16px"></div>
+    <div class="skel-bar" style="height:110px;border-radius:16px;margin-bottom:16px"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px">
-      ${Array.from({length:8}).map(()=>'<div class="skel-bar" style="height:170px;border-radius:12px"></div>').join('')}
+      ${Array.from({length:6}).map(()=>'<div class="skel-bar" style="height:150px;border-radius:12px"></div>').join('')}
     </div></div>`;
 };
 let communitySettingsUnsub = null;
@@ -5913,7 +5930,6 @@ async function renderPage() {
   else if (hash === 'bookmark') await renderBookmarkPage(main);
   else if (hash === 'jadi-kreator') await renderJadiKreator(main);
   else if (hash === 'panduan') await renderPanduan(main);
-  else if (hash === 'kritik') await renderKritikSaran(main);
   else if (hash === 'notifikasi') await renderV111NotificationsPage(main);
   else if (hash === 'profil') await renderProfil(main);
   else if (hash === 'komunitas') await renderCommunityPage(main);
@@ -6089,12 +6105,13 @@ async function renderJadiKreator(container) {
     </div>`;
 }
 window.requestRole = (role) => {
-  if (!currentUser) { showToast('Login Google dulu!'); return; }
+  if (!currentUser || currentUser.isAnonymous) { showToast('Login menggunakan akun Google dulu!'); return; }
   const username = userProfile?.username || 'User';
   const uid = currentUser.uid;
   const roleText = role === 'penulis' ? 'NOVELIS' : 'PEMBUAT KOMIK';
   const pesan = `Halo Admin KomiNovel! 👋%0A%0ASaya ingin mengajukan permohonan menjadi *${roleText}* di KomiNovel.%0A%0A*Detail Akun:*%0A• Username: ${username}%0A• User ID: ${uid}%0A%0AMohon diaktifkan ya. Terima kasih! 🙏`;
-  window.open(`https://wa.me/${WA_NUMBER.replace(/^0/,'62')}?text=${pesan}`, '_blank');
+  const targetWA = (window.getKomiContacts?.()[0]?.number || WA_NUMBER).replace(/\D/g,'').replace(/^0/,'62');
+  window.open(`https://wa.me/${targetWA}?text=${pesan}`, '_blank');
 };
 
 async function renderPanduan(container) {
@@ -9628,9 +9645,13 @@ async function renderAdminPanel(container) {
             ${APP_VERSION_NOTES.map(n => `<li>• ${n}</li>`).join('')}
           </ul>
         </div>
-        <label class="block text-sm font-semibold mb-1">Nomor WA Admin</label>
-        <input id="adminWANumber" type="text" value="${localStorage.getItem('adminWA') || WA_NUMBER}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">
-        <button id="saveSettings" class="mt-4 w-full bg-amber-500 text-black font-bold py-2 rounded-full hover:scale-105 transition">Simpan</button>
+        <label class="block text-sm font-semibold mb-1">Nomor WA Admin Utama</label>
+        <input id="adminWANumber" type="text" value="${localStorage.getItem('adminWA') || WA_NUMBER}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm mb-4">
+        <label class="block text-sm font-semibold mb-1">Kontak WhatsApp untuk Floating Komi</label>
+        <p class="text-xs text-slate-400 mb-2">Satu kontak per baris dengan format: Nama|Nomor. Contoh: Admin 1|082254388144</p>
+        <textarea id="komiSupportContactsInput" rows="4" placeholder="Admin 1|082254388144" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">Admin 1|082254388144</textarea>
+        <button id="saveKomiSupportContacts" class="mt-2 w-full bg-emerald-600 text-white font-bold py-2 rounded-full">Simpan Kontak Floating</button>
+        <button id="saveSettings" class="mt-3 w-full bg-amber-500 text-black font-bold py-2 rounded-full hover:scale-105 transition">Simpan Nomor Utama</button>
       </div>
     </div>`;
     try {
@@ -9654,7 +9675,30 @@ async function renderAdminPanel(container) {
     };
     document.getElementById('saveSettings').onclick = () => {
       localStorage.setItem('adminWA', document.getElementById('adminWANumber').value.trim());
-      showToast('Disimpan');
+      showToast('Nomor utama disimpan di browser ini');
+    };
+    try {
+      const supportSnap = await getDoc(doc(db, 'settings', 'supportContacts'));
+      const supportContacts = supportSnap.exists() ? supportSnap.data().contacts : null;
+      if (Array.isArray(supportContacts) && document.getElementById('komiSupportContactsInput')) {
+        document.getElementById('komiSupportContactsInput').value = supportContacts.map(c => `${c.name}|${c.number}`).join('\n');
+      }
+    } catch(e) { console.warn('Kontak WA floating belum dapat dimuat:', e); }
+    document.getElementById('saveKomiSupportContacts').onclick = async () => {
+      const raw = document.getElementById('komiSupportContactsInput').value;
+      const contacts = raw.split('\n').map(line => {
+        const parts = line.split('|');
+        return { name: (parts[0] || '').trim(), number: (parts.slice(1).join('|') || '').replace(/\D/g,'') };
+      }).filter(c => c.name && c.number.length >= 9 && c.number.length <= 15);
+      if (!contacts.length) { showToast('Isi minimal satu kontak dengan format Nama|Nomor'); return; }
+      const btn = document.getElementById('saveKomiSupportContacts');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      try {
+        await setDoc(doc(db, 'settings', 'supportContacts'), { contacts, updatedAt: serverTimestamp(), updatedBy: currentUser?.uid || '' }, { merge: true });
+        showToast('Kontak floating berhasil diperbarui untuk pengunjung');
+        window.loadKomiSupportContacts?.();
+      } catch(e) { console.error(e); showToast('Gagal menyimpan kontak. Periksa izin Firestore untuk settings/supportContacts.'); }
+      finally { btn.disabled = false; btn.textContent = 'Simpan Kontak Floating'; }
     };
     document.getElementById('toggleMaintenanceBtn').onclick = () => {
       window.toggleMaintenance(!isOn);
@@ -9949,4 +9993,59 @@ function initGlobalReleaseNotifications(){
 })();
 </script>
 <!-- ===== END MASCOT WELCOME POPUP ===== -->
+
+<!-- ===== FLOATING KOMI ASSISTANT ===== -->
+<div id="komiFloatRoot">
+  <section id="komiFloatPanel" aria-label="Asisten KomiNovel" aria-hidden="true">
+    <div class="komi-float-head">
+      <img src="https://i.ibb.co.com/sdWwftft/Maskot-Rubah-Komi-Novel-Ceria.png" alt="Komi">
+      <div><b style="font-size:16px">Halo, aku Komi!</b><p style="font-size:11px;color:#a1a1aa;margin-top:3px">Asisten kecil KomiNovel 🦊</p></div>
+      <button class="komi-float-close" id="komiFloatClose" aria-label="Tutup">×</button>
+    </div>
+    <p style="font-size:12px;color:#cbd5e1;margin-bottom:10px">Ada yang ingin kamu lakukan?</p>
+    <button class="komi-float-action" id="komiCreatorGuide"><i class="fas fa-pen-nib"></i><span>Cara menjadi kreator</span></button>
+    <button class="komi-float-action" id="komiContactToggle"><i class="fab fa-whatsapp"></i><span>Hubungi admin</span></button>
+    <div id="komiContactArea" style="display:none;margin-top:8px"><label for="komiContactSelect" style="font-size:11px;color:#a1a1aa">Pilih kontak WhatsApp</label><select id="komiContactSelect"></select><button class="komi-float-action" id="komiContactOpen" style="background:#15803d;border:0"><i class="fab fa-whatsapp" style="color:white"></i><span>Chat WhatsApp</span></button></div>
+    <button class="komi-float-action" id="komiFeedbackToggle"><i class="fas fa-comment-dots"></i><span>Kritik, saran, atau laporan</span></button>
+    <form id="komiFeedbackForm">
+      <label style="font-size:11px;color:#a1a1aa">Nama (opsional)</label><input id="komiFeedbackName" maxlength="50" placeholder="Nama kamu">
+      <label style="display:block;font-size:11px;color:#a1a1aa;margin-top:8px">Jenis pesan</label>
+      <select id="komiFeedbackType"><option>Kritik</option><option>Saran</option><option>Request Fitur</option><option>Bug Report</option><option>Lainnya</option></select>
+      <label style="display:block;font-size:11px;color:#a1a1aa;margin-top:8px">Pesan</label><textarea id="komiFeedbackMessage" maxlength="1500" required placeholder="Tulis kritik, saran, request fitur, atau bug yang kamu temukan..."></textarea>
+      <label style="display:block;font-size:11px;color:#a1a1aa;margin-top:8px">Kirim ke</label><select id="komiFeedbackContact"></select>
+      <button id="komiFeedbackSend" type="submit"><i class="fab fa-whatsapp mr-1"></i> Lanjutkan ke WhatsApp</button>
+    </form>
+  </section>
+  <button id="komiFloatToggle" aria-label="Buka asisten Komi" aria-expanded="false"><img src="https://i.ibb.co.com/sdWwftft/Maskot-Rubah-Komi-Novel-Ceria.png" alt="Komi"></button>
+</div>
+<script id="komi-floating-script">
+(function(){
+  const DEFAULT_CONTACTS=[{name:'Admin 1',number:'082254388144'}];
+  let contacts=DEFAULT_CONTACTS.slice();
+  const $=id=>document.getElementById(id);
+  const panel=$('komiFloatPanel'),toggle=$('komiFloatToggle');
+  if(!panel||!toggle)return;
+  function normalizeNumber(value){let n=String(value||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);return n;}
+  window.getKomiContacts=()=>contacts.map(c=>({...c}));
+  function fillContactSelect(select){if(!select)return;select.innerHTML=contacts.map((c,i)=>`<option value="${i}">${c.name.replace(/[<>"&]/g,'')} · ${c.number}</option>`).join('');}
+  window.loadKomiSupportContacts=async function(){
+    try{const snap=await getDoc(doc(db,'settings','supportContacts'));if(snap.exists()&&Array.isArray(snap.data().contacts)){const list=snap.data().contacts.filter(c=>c&&c.name&&c.number).map(c=>({name:String(c.name).slice(0,40),number:String(c.number)}));if(list.length)contacts=list;}}
+    catch(e){console.warn('Menggunakan kontak WhatsApp default:',e.message);}
+    fillContactSelect($('komiContactSelect'));fillContactSelect($('komiFeedbackContact'));
+  };
+  function openPanel(){panel.classList.add('open');panel.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');}
+  function closePanel(){panel.classList.remove('open');panel.setAttribute('aria-hidden','true');toggle.setAttribute('aria-expanded','false');}
+  toggle.addEventListener('click',()=>panel.classList.contains('open')?closePanel():openPanel());
+  $('komiFloatClose').addEventListener('click',closePanel);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+  $('komiCreatorGuide').addEventListener('click',()=>{closePanel();if(typeof navTo==='function')navTo('jadi-kreator');else location.hash='jadi-kreator';});
+  $('komiContactToggle').addEventListener('click',()=>{const area=$('komiContactArea');area.style.display=area.style.display==='none'?'block':'none';});
+  $('komiContactOpen').addEventListener('click',()=>{const c=contacts[Number($('komiContactSelect').value)]||contacts[0];if(!c)return;window.open('https://wa.me/'+normalizeNumber(c.number)+'?text='+encodeURIComponent('Halo '+c.name+'! Saya ingin menghubungi admin KomiNovel.'),'_blank','noopener');});
+  $('komiFeedbackToggle').addEventListener('click',()=>{$('komiFeedbackForm').classList.toggle('show');});
+  $('komiFeedbackForm').addEventListener('submit',e=>{e.preventDefault();const message=$('komiFeedbackMessage').value.trim();if(!message){$('komiFeedbackMessage').focus();return;}const c=contacts[Number($('komiFeedbackContact').value)]||contacts[0];if(!c)return;const name=$('komiFeedbackName').value.trim()||'Anonim';const type=$('komiFeedbackType').value;const body='Halo '+c.name+'! Saya ingin menyampaikan pesan untuk KomiNovel.\n\nJenis: '+type+'\nNama: '+name+'\n\n'+message;window.open('https://wa.me/'+normalizeNumber(c.number)+'?text='+encodeURIComponent(body),'_blank','noopener');});
+  window.loadKomiSupportContacts();
+})();
+</script>
+<!-- ===== END FLOATING KOMI ASSISTANT ===== -->
+
 </body>
