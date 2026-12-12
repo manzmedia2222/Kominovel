@@ -1732,7 +1732,7 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import { getAuth, signInAnonymously, GoogleAuthProvider, signInWithPopup, linkWithPopup, onAuthStateChanged, signOut, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, getDocs, query, where, orderBy, onSnapshot, serverTimestamp, limit, increment, arrayUnion, arrayRemove, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getDocsFromCache } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc as _fs_setDoc, updateDoc as _fs_updateDoc, deleteDoc as _fs_deleteDoc, collection, addDoc as _fs_addDoc, getDocs, query, where, orderBy, onSnapshot, serverTimestamp, limit, increment, arrayUnion, arrayRemove, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getDocsFromCache } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging.js";
 
 const firebaseConfig = {
@@ -2148,6 +2148,203 @@ function navTo(target, opts = {}) {
   renderPage();
 }
 window.navTo = navTo;
+
+// ===== BAN BERJANGKA =======================================
+function toMillis(v) {
+  if (!v) return 0;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v.seconds === 'number') return v.seconds * 1000;
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+// banned tanpa banUntil (ban lama) = berlaku sampai dibuka admin
+function isBanned(p) {
+  if (!p || p.banned !== true) return false;
+  const until = toMillis(p.banUntil);
+  return !until || Date.now() < until;
+}
+const BAN_MSG = 'Akun kamu sedang diban. Fitur ini terkunci sampai masa ban selesai.';
+const BAN_UNITS = { menit:'menit', jam:'jam', hari:'hari', minggu:'minggu', bulan:'bulan', bln:'bulan', tahun:'tahun', thn:'tahun' };
+function addMonthsClamped(date, months) {
+  const d = new Date(date.getTime());
+  const day = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + months);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return d;
+}
+// "5hari", "1 minggu", "5 bulan", "2tahun", "1 bulan 3 hari" -> tanggal berakhir
+function parseBanDuration(text, from = new Date()) {
+  const src = String(text || '').trim().toLowerCase();
+  const re = /(\d+)\s*(menit|jam|hari|minggu|bulan|bln|tahun|thn)/g;
+  if (!src || src.replace(re, '').replace(/[\s,]|dan/g, '')) return null;
+  let end = new Date(from.getTime()), m, total = 0;
+  re.lastIndex = 0;
+  while ((m = re.exec(src))) {
+    const n = parseInt(m[1], 10), u = BAN_UNITS[m[2]];
+    total += n;
+    if (u === 'tahun') end = addMonthsClamped(end, n * 12);
+    else if (u === 'bulan') end = addMonthsClamped(end, n);
+    else end = new Date(end.getTime() + n * { menit:6e4, jam:36e5, hari:864e5, minggu:6048e5 }[u]);
+  }
+  if (!total || !Number.isFinite(end.getTime()) || end.getFullYear() > 9999) return null;
+  return end;
+}
+function banRemainingText(until) {
+  const end = new Date(until);
+  let cur = new Date();
+  if (end <= cur) return 'selesai';
+  let months = (end.getFullYear() - cur.getFullYear()) * 12 + end.getMonth() - cur.getMonth();
+  while (months > 0 && addMonthsClamped(cur, months) > end) months--;
+  cur = addMonthsClamped(cur, months);
+  let sec = Math.floor((end - cur) / 1000);
+  const d = Math.floor(sec / 86400); sec %= 86400;
+  const h = Math.floor(sec / 3600); sec %= 3600;
+  const pad = n => String(n).padStart(2, '0');
+  const parts = [];
+  if (months >= 12) parts.push(Math.floor(months / 12) + ' tahun');
+  if (months % 12) parts.push((months % 12) + ' bulan');
+  if (d) parts.push(d + ' hari');
+  parts.push(`${pad(h)}:${pad(Math.floor(sec / 60))}:${pad(sec % 60)}`);
+  return parts.join(' ');
+}
+function banEndLabel(until) {
+  return new Date(until).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+}
+
+// Semua penulisan Firestore lewat sini supaya akun yang diban tidak bisa berbuat apa-apa.
+// 'skip' = aktivitas latar belakang (dilewati diam-diam), 'allow' = tetap diizinkan.
+function banDecision(op, path, data) {
+  if (!isBanned(userProfile)) return 'allow';
+  const root = String(path || '').split('/')[0];
+  const keys = Object.keys(data || {});
+  if (root === 'fcmTokens') return 'allow';
+  if (root === 'notifications' && op === 'update' && keys.every(k => k === 'read' || k === 'readAt')) return 'allow';
+  if (['homeCaches', 'homeAnalyticsDaily', 'homeSearchEvents'].includes(root)) return 'skip';
+  if (op === 'update' && keys.length && keys.every(k => ['views', 'supportClicks', 'updatedAt'].includes(k))) return 'skip';
+  showToast(BAN_MSG, 4000);
+  throw new Error(BAN_MSG);
+}
+async function setDoc(ref, data, ...rest) { if (banDecision('set', ref.path, data) === 'allow') return _fs_setDoc(ref, data, ...rest); }
+async function updateDoc(ref, data, ...rest) { if (banDecision('update', ref.path, data) === 'allow') return _fs_updateDoc(ref, data, ...rest); }
+async function deleteDoc(ref) { if (banDecision('delete', ref.path) === 'allow') return _fs_deleteDoc(ref); }
+async function addDoc(ref, data) { return banDecision('add', ref.path, data) === 'allow' ? _fs_addDoc(ref, data) : { id: '' }; }
+
+let banWasActive = false;
+function tickBanUI() {
+  document.querySelectorAll('[data-ban-until]').forEach(el => { el.textContent = banRemainingText(Number(el.dataset.banUntil)); });
+  const active = isBanned(userProfile);
+  let bar = document.getElementById('banBanner');
+  if (!active) {
+    if (bar) bar.remove();
+    if (banWasActive) { banWasActive = false; if (currentUser) { showToast('Masa ban selesai / dibuka. Akunmu sudah bisa dipakai lagi.', 5000); renderPage(); } }
+    return;
+  }
+  banWasActive = true;
+  const until = toMillis(userProfile.banUntil);
+  if (!bar) {
+    const main = document.getElementById('mainContent');
+    if (!main) return;
+    bar = document.createElement('div');
+    bar.id = 'banBanner';
+    bar.setAttribute('role', 'alert');
+    bar.style.cssText = 'position:sticky;top:64px;z-index:900;margin:8px 0;padding:12px 16px;border-radius:14px;background:#450a0a;border:1px solid #ef4444;color:#fff;text-align:center';
+    main.parentNode.insertBefore(bar, main);
+  }
+  bar.innerHTML = `<p style="font-weight:900"><i class="fas fa-ban mr-2"></i>AKUN KAMU DIBAN</p>
+    <p style="font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;color:#fca5a5">${until ? banRemainingText(until) : 'Sampai dibuka admin'}</p>
+    <p style="font-size:11px;color:#fecaca">${until ? 'Berakhir ' + banEndLabel(until) + ' • ' : ''}Tidak bisa komentar, rating, like, follow, atau upload.</p>`;
+}
+setInterval(tickBanUI, 1000);
+
+function renderBanScreen(container) {
+  container.innerHTML = `<div class="card-bg rounded-2xl p-8 text-center">
+    <i class="fas fa-ban text-4xl text-red-400 mb-4"></i>
+    <h2 class="text-xl font-bold mb-2">Halaman terkunci</h2>
+    <p class="text-sm text-slate-400">Akunmu sedang diban. Lihat hitung mundur di bagian atas halaman.</p>
+  </div>`;
+  tickBanUI();
+}
+
+function openBanModal(uid, username, onDone) {
+  const modal = document.getElementById('modalContainer');
+  document.getElementById('modalContent').innerHTML = `
+    <h2 class="text-xl font-black text-red-400 mb-1"><i class="fas fa-ban mr-2"></i>Ban Akun</h2>
+    <p class="text-sm text-slate-300 mb-3">${escHtml(username)}</p>
+    <label class="block text-sm font-semibold mb-1">Berapa lama?</label>
+    <input id="banDurationInput" type="text" placeholder="Contoh: 5hari, 1minggu, 5 bulan, 2tahun" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">
+    <p id="banPreview" class="text-xs text-slate-400 mt-1 mb-4">Satuan: menit, jam, hari, minggu, bulan, tahun.</p>
+    <div class="flex gap-2">
+      <button id="banConfirm" class="flex-1 bg-red-600 text-white font-bold py-3 rounded-full">Ban</button>
+      <button id="banCancel" class="bg-slate-700 text-slate-300 px-6 py-3 rounded-full font-bold">Batal</button>
+    </div>`;
+  modal.classList.remove('hidden');
+  const input = document.getElementById('banDurationInput');
+  input.oninput = () => {
+    const end = parseBanDuration(input.value);
+    document.getElementById('banPreview').textContent = end ? 'Berakhir ' + banEndLabel(end) : 'Format belum dikenali. Contoh: 5hari, 1minggu, 5 bulan, 2tahun';
+  };
+  document.getElementById('banCancel').onclick = () => modal.classList.add('hidden');
+  document.getElementById('banConfirm').onclick = async () => {
+    const end = parseBanDuration(input.value);
+    if (!end) { showToast('Isi durasi, contoh: 5hari / 1minggu / 5 bulan / 2tahun'); return; }
+    try {
+      await updateDoc(doc(db, 'users', uid), { banned: true, banUntil: end, banDuration: input.value.trim(), bannedBy: currentUser.uid, bannedAt: serverTimestamp() });
+      modal.classList.add('hidden');
+      showToast('Akun diban sampai ' + banEndLabel(end), 5000);
+      onDone();
+    } catch (e) { showToast('Gagal ban: ' + e.message); }
+  };
+  input.focus();
+}
+
+// ===== TAG KARYA ===========================================
+const DEFAULT_TAGS = ['Manga', 'Webtoon', 'Komik', 'Novel'];
+let customTags = [];
+function workTags(w) { return Array.isArray(w?.tags) ? w.tags.filter(Boolean) : []; }
+function allTagNames(extra = []) {
+  const seen = new Map();
+  [...DEFAULT_TAGS, ...customTags.map(t => t.name), ...extra].forEach(n => { if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); });
+  return [...seen.values()];
+}
+function tagChipHtml(name, checked) {
+  return `<label class="cat-chip"><input type="checkbox" value="${escHtml(name)}" ${checked ? 'checked' : ''}><span>${escHtml(name)}</span></label>`;
+}
+function tagField(id, selected = []) {
+  return `<div class="bg-slate-900/50 border border-sky-500/30 rounded-xl p-3">
+    <label class="block text-xs font-semibold text-sky-400 mb-2">Tag <span class="text-red-400">* wajib untuk komik</span></label>
+    <div id="${id}" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">${allTagNames(selected).map(t => tagChipHtml(t, selected.includes(t))).join('')}</div>
+    <div class="flex gap-2 mt-2">
+      <input type="text" id="${id}-new" maxlength="20" placeholder="Buat tag sendiri" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" onkeydown="if(event.key==='Enter'){event.preventDefault();window.addCustomTag('${id}')}">
+      <button type="button" onclick="window.addCustomTag('${id}')" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-xs font-bold"><i class="fas fa-plus mr-1"></i>Tambah</button>
+    </div>
+  </div>`;
+}
+window.addCustomTag = async (id) => {
+  const inp = document.getElementById(id + '-new');
+  const box = document.getElementById(id);
+  if (!inp || !box) return;
+  const val = inp.value.trim().replace(/^#/, '').replace(/\s+/g, ' ');
+  if (val.length < 2 || val.length > 20 || val.includes(',')) { showToast('Tag 2–20 karakter, tanpa koma'); return; }
+  if (sensor(val) !== val) { showToast('Tag mengandung kata yang tidak pantas'); return; }
+  let name = allTagNames().find(t => t.toLowerCase() === val.toLowerCase());
+  if (!name) {
+    if (!currentUser || !(isCreator(userProfile) || isAdminUser(userProfile))) { showToast('Hanya komikus/novelis yang bisa membuat tag'); return; }
+    try {
+      const data = { name: val, kind: 'tag', createdBy: currentUser.uid, createdByName: userProfile?.username || 'User', createdAt: serverTimestamp() };
+      const ref = await addDoc(collection(db, 'custom_categories'), data);
+      customTags.push({ id: ref.id, ...data });
+      name = val;
+    } catch (e) { showToast('Gagal membuat tag: ' + e.message); return; }
+  }
+  const existing = [...box.querySelectorAll('input')].find(c => c.value.toLowerCase() === name.toLowerCase());
+  if (existing) existing.checked = true;
+  else box.insertAdjacentHTML('beforeend', tagChipHtml(name, true));
+  inp.value = '';
+};
+function tagBadges(w, cls = 'text-[10px]') {
+  return workTags(w).map(t => `<span class="${cls} px-2 py-0.5 rounded-full font-bold bg-sky-700 text-white">#${escHtml(t)}</span>`).join('');
+}
+
 function parseCategories(c) { if (!c) return []; if (Array.isArray(c)) return c; return String(c).split(',').map(x => x.trim()).filter(x => x); }
 // ============================================================
 // ===== EKSTRAKTOR LINK GAMBAR (ImgBB embed / BBCode / Markdown / link biasa)
@@ -3324,6 +3521,7 @@ function _ibbReleaseUploadSlot() {
   else _ibbActiveUploads = Math.max(0, _ibbActiveUploads - 1);
 }
 async function uploadToImgbb(file) {
+  if (isBanned(userProfile)) throw new Error(BAN_MSG);
   if (!file || !file.type || !file.type.startsWith('image/')) throw new Error('Bukan gambar');
   if (file.size > IMGBB_MAX_MB * 1024 * 1024) throw new Error(`Ukuran file asli > ${IMGBB_MAX_MB} MB`);
   await _ibbAcquireUploadSlot();
@@ -3344,9 +3542,9 @@ function compressImage(file) { return uploadToImgbb(file); }
 async function loadCustomCategories() {
   try {
     const snap = await getDocs(collection(db, 'custom_categories'));
-    customCategories = [];
-    snap.forEach(d => customCategories.push({ id: d.id, ...d.data() }));
-  } catch (e) { customCategories = []; }
+    customCategories = []; customTags = [];
+    snap.forEach(d => { const x = { id: d.id, ...d.data() }; (x.kind === 'tag' ? customTags : customCategories).push(x); });
+  } catch (e) { customCategories = []; customTags = []; }
 }
 
 async function addCustomCategory(name) {
@@ -4159,6 +4357,7 @@ window.openEditWorkModal = async (wid) => {
         </select>
       </div>
       ${categoryChipsField('editWCategories', parseCategories(w.category))}
+      ${tagField('editWTags', workTags(w))}
       <div style="background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.2); border-radius:12px; padding:12px;">
         <label class="block text-sm font-semibold mb-1" style="color:#fbbf24;"><i class="fas fa-mug-hot mr-1"></i>Link Dukungan Karya</label>
         <select id="editSupportPlatform" style="width:100%;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:8px 12px;color:#fff;margin-bottom:8px;">
@@ -4310,6 +4509,7 @@ window.openEditWorkModal = async (wid) => {
     const isTamat = document.getElementById('editWTamat').value === 'true';
     const cats = getSelectedCats('editWCategories');
     const category = cats.join(', ');
+    const tags = getSelectedCats('editWTags');
     const desc = document.getElementById('editWDesc').value.trim();
     const coverURL = safeImageSource(window[`_editWCover_cover`] || extractFirstImageUrl(urlInput.value));
     const rawBannerURL = (document.getElementById('editWBanner')?.value || '').trim();
@@ -4321,12 +4521,13 @@ window.openEditWorkModal = async (wid) => {
       return;
     }
     if (teaser.length > 150) { showToast('Teaser max 150'); return; }
+    if (type === 'komik' && !tags.length) { showToast('Komik wajib punya minimal 1 tag'); return; }
     const btn = document.getElementById('saveEditW');
     btn.disabled = true;
     btn.innerHTML = '<span class="uploading-spinner"></span>Menyimpan...';
     try {
       await updateDoc(doc(db, 'works', wid), {
-        title, teaser, type, category, description: desc,
+        title, teaser, type, category, tags, description: desc,
         coverURL, bannerURL, status, isTamat,
         saweriaLink: (document.getElementById('editWSaweria')?.value || '').trim(), saweria: (document.getElementById('editWSaweria')?.value || '').trim(),
         supportLink: { url:(document.getElementById('editWSaweria')?.value || '').trim(), platform:document.getElementById('editSupportPlatform')?.value || 'Saweria', label:(document.getElementById('editSupportLabel')?.value || '').trim() },
@@ -4411,7 +4612,7 @@ function renderReviewReaderModal() {
             <h3 class="font-bold text-sm">${escHtml(w.title)}</h3>
             <p class="text-xs text-slate-400 mt-1 line-clamp-2">${escHtml(w.teaser || '')}</p>
             <div class="flex flex-wrap gap-1 mt-2">
-              ${parseCategories(w.category).map(c => `<span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded-full">${escHtml(c)}</span>`).join('')}
+              ${parseCategories(w.category).map(c => `<span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded-full">${escHtml(c)}</span>`).join('')}${tagBadges(w)}
             </div>
             <div class="flex items-center gap-3 mt-2 text-[10px] text-slate-400">
               <span><i class="fas fa-eye text-amber-400"></i> ${formatCount(w.views || 0)}</span>
@@ -4565,6 +4766,8 @@ function renderReviewReaderModal() {
       if (!confirm('Publish karya ini? Pembaca akan bisa membaca semua chapter/eps.')) return;
       try {
         const publishedWorkId = reviewWorkId;
+        const pw = (await getDoc(doc(db, 'works', publishedWorkId))).data();
+        if (pw?.type === 'komik' && !workTags(pw).length) { showToast('Komik wajib punya tag. Tambahkan lewat Edit Karya dulu.', 5000); return; }
         await updateDoc(doc(db, 'works', publishedWorkId), { status: 'publish', updatedAt: serverTimestamp() });
         pushNotify({ kind: 'work', workId: publishedWorkId });
         showToast('✅ Karya berhasil dipublish!');
@@ -4863,22 +5066,22 @@ async function initAuth() {
         userProfile = np;
       } else {
         userProfile = snap.data();
-        if (!userProfile.roles) { userProfile.roles = [userProfile.role || 'pembaca']; await updateDoc(userRef, { roles: userProfile.roles }); }
-        if (!userProfile.bookmarks) { userProfile.bookmarks = []; await updateDoc(userRef, { bookmarks: [] }); }
-        if (!userProfile.sosmed) { userProfile.sosmed = {}; await updateDoc(userRef, { sosmed: {} }); }
-        if (!userProfile.followers) { userProfile.followers = []; await updateDoc(userRef, { followers: [] }); }
-        if (!userProfile.following) { userProfile.following = []; await updateDoc(userRef, { following: [] }); }
-        if (userProfile.followerCount === undefined) { userProfile.followerCount = 0; await updateDoc(userRef, { followerCount: 0 }); }
-        if (userProfile.followingCount === undefined) { userProfile.followingCount = 0; await updateDoc(userRef, { followingCount: 0 }); }
-        if (!userProfile.bio) { userProfile.bio = ''; await updateDoc(userRef, { bio: '' }); }
-        if (!userProfile.birthday) { userProfile.birthday = ''; await updateDoc(userRef, { birthday: '' }); }
+        const initUpdate = isBanned(userProfile) ? async () => {} : updateDoc;
+        if (!userProfile.roles) { userProfile.roles = [userProfile.role || 'pembaca']; await initUpdate(userRef, { roles: userProfile.roles }); }
+        if (!userProfile.bookmarks) { userProfile.bookmarks = []; await initUpdate(userRef, { bookmarks: [] }); }
+        if (!userProfile.sosmed) { userProfile.sosmed = {}; await initUpdate(userRef, { sosmed: {} }); }
+        if (!userProfile.followers) { userProfile.followers = []; await initUpdate(userRef, { followers: [] }); }
+        if (!userProfile.following) { userProfile.following = []; await initUpdate(userRef, { following: [] }); }
+        if (userProfile.followerCount === undefined) { userProfile.followerCount = 0; await initUpdate(userRef, { followerCount: 0 }); }
+        if (userProfile.followingCount === undefined) { userProfile.followingCount = 0; await initUpdate(userRef, { followingCount: 0 }); }
+        if (!userProfile.bio) { userProfile.bio = ''; await initUpdate(userRef, { bio: '' }); }
+        if (!userProfile.birthday) { userProfile.birthday = ''; await initUpdate(userRef, { birthday: '' }); }
         if (userProfile.featuredCreator === undefined) { userProfile.featuredCreator = false; }
         if ((hasRole(userProfile, 'admin') || hasRole(userProfile, 'owner')) && !Number.isFinite(userProfile.level)) {
-          await updateDoc(userRef, { level: 1, exp: 0 });
+          await initUpdate(userRef, { level: 1, exp: 0 });
           userProfile.level = 1; userProfile.exp = 0;
         }
-        if (!userProfile.photoURL && user.photoURL) { await updateDoc(userRef, { photoURL: user.photoURL }); userProfile.photoURL = user.photoURL; }
-        if (userProfile.banned) { showToast('Akun diblokir!', 5000); await signOut(auth); return; }
+        if (!userProfile.photoURL && user.photoURL) { await initUpdate(userRef, { photoURL: user.photoURL }); userProfile.photoURL = user.photoURL; }
       }
       if (userProfileUnsub) { try { userProfileUnsub(); } catch(e){} }
       userProfileUnsub = onSnapshot(userRef, snapLive => {
@@ -4989,7 +5192,7 @@ async function adminLogout() {
 }
 
 async function addExp(amount) {
-  if (!currentUser || !userProfile || isAdminUser(userProfile)) return;
+  if (!currentUser || !userProfile || isAdminUser(userProfile) || isBanned(userProfile)) return;
   const safeAmount = Math.max(0, Number(amount || 0));
   const ref = doc(db, 'users', currentUser.uid);
   const e = (userProfile.exp || 0) + safeAmount;
@@ -5653,6 +5856,7 @@ async function renderPage() {
   if (base === 'berita') markNotifSeen('berita', Date.now());
 
   updateActiveNav();
+  if (isBanned(userProfile) && (hash === 'muan' || hash === 'minigame' || hash.startsWith('creator'))) { renderBanScreen(main); return; }
   if (hash === 'muan') {
     if (!isAdminUser(userProfile)) { renderAdminLogin(main); return; }
     await renderAdminLegalNotice(main);
@@ -6122,6 +6326,7 @@ function searchMatchesWork(work, rawKeyword) {
   return false;
 }
 async function trackWorkActivity(workId, metric, amount = 1) {
+  if (isBanned(userProfile)) return;
   if (!workId || !['views','likes','comments','bookmarks'].includes(metric)) return;
   try {
     const ref = doc(db, 'homeAnalyticsDaily', analyticsDocId(workId));
@@ -6679,7 +6884,8 @@ function renderSlideCard(work, idx, newIds = new Set()) {
           <div class="flex flex-wrap gap-1 mt-1.5">
             ${cats.slice(0,2).map(c => `<span class="kn-cat text-[9px] bg-slate-700 px-1.5 py-0.5 rounded-full" title="${escAttr(c)}">${escHtml(c)}</span>`).join('')}${cats.length > 2 ? `<span class="kn-cat kn-cat-more text-[9px] bg-slate-700 px-1.5 py-0.5 rounded-full" title="${escAttr(cats.slice(2).join(', '))}">…</span>` : ''}
           </div>
-          <p class="kn-teaser ${work.teaser ? '' : 'kn-teaser-empty'}">${escHtml(work.teaser || 'Belum ada teaser.')}</p>
+          ${workTags(work).length ? `<div class="flex flex-wrap gap-1 mt-1">${tagBadges({ tags: workTags(work).slice(0, 3) })}</div>` : ''}
+        <p class="kn-teaser ${work.teaser ? '' : 'kn-teaser-empty'}">${escHtml(work.teaser || 'Belum ada teaser.')}</p>
           <div class="mt-1.5 flex items-center gap-1 text-[10px] text-slate-500">
             <div class="flex items-center gap-1 flex-1 min-w-0 cursor-pointer hover:opacity-80" onclick="event.stopPropagation();navTo('user/${work.authorId}')">
               <img src="${safeImageAttr(author.photo || 'https://ui-avatars.com/api/?name='+encodeURIComponent(author.name||'U'), false)}" class="w-4 h-4 rounded-full border border-slate-700">
@@ -6767,6 +6973,7 @@ function renderWorkList(container, works, newIds = new Set(), skipAnim = false) 
         <div class="flex flex-wrap gap-1 mt-2">
           ${cats.slice(0,2).map(c => `<span class="kn-cat text-[10px] md:text-xs bg-slate-700 px-1.5 py-0.5 rounded-full" title="${escAttr(c)}">${escHtml(c)}</span>`).join('')}${cats.length > 2 ? `<span class="kn-cat kn-cat-more text-[10px] md:text-xs bg-slate-700 px-1.5 py-0.5 rounded-full" title="${escAttr(cats.slice(2).join(', '))}">…</span>` : ''}
         </div>
+        ${workTags(work).length ? `<div class="flex flex-wrap gap-1 mt-1">${tagBadges({ tags: workTags(work).slice(0, 3) })}</div>` : ''}
         <p class="kn-teaser ${work.teaser ? '' : 'kn-teaser-empty'}">${escHtml(work.teaser || 'Belum ada teaser.')}</p>
         <div class="mt-2 flex items-center gap-2 text-xs text-slate-500">
           <div class="flex items-center gap-1 flex-1 min-w-0 cursor-pointer hover:opacity-80" onclick="event.stopPropagation();navTo('user/${work.authorId}')">
@@ -7223,7 +7430,7 @@ function nonpublishBanner(work) {
           <p class="text-amber-400/90 italic mt-2 text-sm">${escHtml(work.teaser || '')}</p>
           <p class="text-slate-400 mt-2 text-xs">${escHtml(work.description || '')}</p>
           <div class="flex flex-wrap gap-1 mt-3">
-            ${parseCategories(work.category).map(c => `<span class="bg-slate-700 px-2 py-0.5 rounded-full text-xs">${escHtml(c)}</span>`).join('')}
+            ${parseCategories(work.category).map(c => `<span class="bg-slate-700 px-2 py-0.5 rounded-full text-xs">${escHtml(c)}</span>`).join('')}${tagBadges(work, 'text-xs')}
           </div>
           <div class="mt-3 flex items-center gap-2 cursor-pointer hover:opacity-80" onclick="navTo('user/${work.authorId}')">
             <img src="${safeImageAttr(work.authorPhotoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(work.authorName||'U'), false)}" class="w-8 h-8 rounded-full border border-slate-700">
@@ -7427,7 +7634,7 @@ async function renderReader(container, novelId, chapterId = null) {
               <i class="fas fa-${isFollowingThisWork ? 'check' : 'bell'}"></i> ${isFollowingThisWork ? 'Mengikuti Karya' : 'Ikuti Karya & Notifikasi'}
             </button>
             <p class="text-slate-400 mt-2 text-sm">${escHtml(work.description || '')}</p>
-            <div class="flex items-center gap-3 mt-3 text-sm flex-wrap">${cats.map(c => `<span class="bg-slate-700 px-3 py-1 rounded-full text-xs">${escHtml(c)}</span>`).join('')}</div>
+            <div class="flex items-center gap-3 mt-3 text-sm flex-wrap">${cats.map(c => `<span class="bg-slate-700 px-3 py-1 rounded-full text-xs">${escHtml(c)}</span>`).join('')}${tagBadges(work, 'text-xs')}</div>
             <div class="mt-3 flex items-center gap-2 cursor-pointer hover:opacity-80" onclick="navTo('user/${work.authorId}')">
               <img src="${safeImageAttr(work.authorPhotoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(work.authorName||'U'), false)}" class="w-8 h-8 rounded-full border border-slate-700">
               <span class="text-sm text-amber-400 hover:underline">${escHtml(work.authorName || 'Anonim')}${vBadge}</span>
@@ -8396,6 +8603,7 @@ async function renderCreatorDashboard(container) {
         <div><label class="block text-sm font-semibold mb-1">Banner Komik/Novel (opsional)</label><input id="uploadWorkBanner" type="url" placeholder="Link banner khusus karya (kosong = gunakan cover)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"></div>
         <div><label class="block text-sm font-semibold mb-1">Tipe <span class="text-red-400">*</span></label><select id="uploadType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">${opts}</select></div>
         ${categoryChipsField('uploadCategories')}
+        ${tagField('uploadTags')}
         <div style="background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.2); border-radius:12px; padding:12px;">
           <label class="block text-sm font-semibold mb-1" style="color:#fbbf24;"><i class="fas fa-mug-hot mr-1"></i>Link Dukungan Karya (Opsional)</label>
           <select id="uploadSupportPlatform" style="width:100%;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:8px 12px;color:#fff;margin-bottom:8px;"><option>Saweria</option><option>Trakteer</option><option>Ko-fi</option><option>PayPal</option><option>Lainnya</option></select>
@@ -8422,6 +8630,7 @@ async function renderCreatorDashboard(container) {
       const type = document.getElementById('uploadType').value;
       const cats = getSelectedCats('uploadCategories');
       const category = cats.join(', ');
+      const tags = getSelectedCats('uploadTags');
       const desc = document.getElementById('uploadDesc').value.trim();
       const coverURL = safeImageSource(getCoverValue('uploadCover'));
       const rawBannerURL = (document.getElementById('uploadWorkBanner')?.value || '').trim();
@@ -8429,11 +8638,12 @@ async function renderCreatorDashboard(container) {
       if (rawBannerURL && !bannerURL) { showToast('URL banner harus menggunakan http:// atau https:// yang valid.'); return; }
       if (!title || !teaser || cats.length === 0 || !coverURL) { showToast('Lengkapi field *'); return; }
       if (teaser.length > 150) { showToast('Teaser max 150'); return; }
+      if (type === 'komik' && !tags.length) { showToast('Komik wajib punya minimal 1 tag'); return; }
       const btn = document.getElementById('uploadSubmit');
       btn.disabled = true; btn.innerHTML = '<span class="uploading-spinner"></span>Menyimpan...';
       try {
         const createdWorkRef = await addDoc(collection(db,'works'), {
-          title, teaser, type, category, description: desc, coverURL, bannerURL, status: 'nonpublish',
+          title, teaser, type, category, tags, description: desc, coverURL, bannerURL, status: 'nonpublish',
           authorId: currentUser.uid, authorName: userProfile.username || 'Kreator',
           authorPhotoURL: userProfile.photoURL || '', authorSosmed: userProfile.sosmed || {},
           authorLevel: userProfile.level || 1, authorFollowerCount: userProfile.followerCount || 0,
@@ -8705,7 +8915,14 @@ async function renderCreatorDashboard(container) {
 // ============================================================
 async function renderAdminDecoy(container) {
   if (!container) return;
+  const warning = 'Seluruh aktivitas pada website ini dipantau dan dicatat oleh sistem keamanan KomiNovel. Segala bentuk percobaan akses tanpa izin, peretasan, atau tindakan yang mengganggu layanan akan ditindaklanjuti dan dilaporkan kepada pihak kepolisian sesuai hukum yang berlaku.';
   container.innerHTML = `
+    <style>
+      .admin-marquee{overflow:hidden;white-space:nowrap;background:#7f1d1d;border:1px solid #ef4444;border-radius:12px;padding:10px 0;margin-top:12px;color:#fff;font-weight:800;font-size:14px}
+      .admin-marquee span{display:inline-block;padding-left:100%;animation:adminMarquee 30s linear infinite}
+      @keyframes adminMarquee{to{transform:translateX(-100%)}}
+    </style>
+    <div class="admin-marquee max-w-3xl mx-auto"><span>⚠️ ${warning}</span></div>
     <section class="max-w-3xl mx-auto card-bg rounded-2xl border border-red-500/50 p-5 md:p-8 card-anim mt-5">
       <div class="text-center mb-6">
         <div class="w-16 h-16 mx-auto rounded-2xl bg-red-500/15 border border-red-500/40 flex items-center justify-center mb-4">
@@ -8844,6 +9061,7 @@ async function renderAdminPanel(container) {
     <button id="adminTabUsers" class="px-4 py-2 rounded-full bg-amber-500 text-black font-bold text-sm hover:scale-105 transition">User</button>
     <button id="adminTabWorks" class="px-4 py-2 rounded-full bg-slate-800 text-slate-300 text-sm hover:bg-slate-700 transition">Karya</button>
     <button id="adminTabReport" class="px-4 py-2 rounded-full bg-slate-800 text-slate-300 text-sm hover:bg-slate-700 transition"><i class="fas fa-flag mr-1"></i>Report</button>
+    <button id="adminTabTags" class="px-4 py-2 rounded-full bg-slate-800 text-slate-300 text-sm hover:bg-slate-700 transition"><i class="fas fa-tags mr-1"></i>Tag</button>
     <button id="adminTabKritik" class="px-4 py-2 rounded-full bg-slate-800 text-slate-300 text-sm hover:bg-slate-700 transition">Kritik</button>
     <button id="adminTabSettings" class="px-4 py-2 rounded-full bg-slate-800 text-slate-300 text-sm hover:bg-slate-700 transition">Setting</button>
   </div>
@@ -8861,13 +9079,14 @@ async function renderAdminPanel(container) {
           const isFeatured = u.featuredCreator === true;
           const isCreatorRole = roles.includes('penulis') || roles.includes('komikus');
           const isOwnerRole = roles.includes('owner');
-          return `<div class="card-bg rounded-xl p-3 user-row card-anim ${isFeatured ? 'unggulan-border' : ''} ${isOwnerRole ? 'owner-shine-card' : ''}" data-username="${(u.username || '').toLowerCase()} ${String(u.id || '').toLowerCase()}">
+          return `<div class="card-bg rounded-xl p-3 user-row card-anim ${isFeatured ? 'unggulan-border' : ''} ${isOwnerRole ? 'owner-shine-card' : ''}" data-username="${escHtml((u.username || '').toLowerCase())} ${escHtml(String(u.id || '').toLowerCase())}">
             <div class="flex items-center gap-2 mb-2">
               <img src="${safeImageAttr(u.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(u.username || 'U'), false)}" class="w-10 h-10 rounded-full ${isFeatured ? 'border-2 border-amber-400' : ''} ${isOwnerRole ? 'owner-shine' : ''}">
-              <div class="flex-1 min-w-0"><p class="font-semibold text-sm">${u.username || 'User'}${getVerifiedBadge(u.followerCount || 0)}${getCreatorVerifiedBadge(u)}</p><p class="text-xs text-slate-400">${u.email || 'Guest'} • Lv.${u.level || 1} • ${formatCount(u.followerCount || 0)} followers</p><div class="mt-1 flex flex-wrap items-center gap-2"><span class="text-[11px] text-amber-400"><i class="fas fa-fingerprint mr-1"></i>ID Pengguna:</span><code class="text-[11px] text-slate-300 break-all select-all">${escHtml(u.id)}</code><button type="button" class="admin-copy-uid text-[11px] text-amber-400 hover:text-amber-300 underline" data-uid="${escAttr(u.id)}">Salin ID</button></div></div>
+              <div class="flex-1 min-w-0"><p class="font-semibold text-sm">${escHtml(u.username || 'User')}${getVerifiedBadge(u.followerCount || 0)}${getCreatorVerifiedBadge(u)}</p><p class="text-xs text-slate-400">${escHtml(u.email || 'Guest')} • Lv.${u.level || 1} • ${formatCount(u.followerCount || 0)} followers</p><div class="mt-1 flex flex-wrap items-center gap-2"><span class="text-[11px] text-amber-400"><i class="fas fa-fingerprint mr-1"></i>ID Pengguna:</span><code class="text-[11px] text-slate-300 break-all select-all">${escHtml(u.id)}</code><button type="button" class="admin-copy-uid text-[11px] text-amber-400 hover:text-amber-300 underline" data-uid="${escAttr(u.id)}">Salin ID</button></div></div>
               ${isFeatured ? '<span class="unggulan-tag">⭐</span>' : ''}
-              <button class="ban-btn ${u.banned ? 'bg-green-600' : 'bg-red-600'} text-white px-3 py-1 rounded-lg text-xs font-bold hover:scale-105 transition" data-uid="${u.id}" data-banned="${u.banned || false}">${u.banned ? 'Unban' : 'Ban'}</button>
+              <button class="ban-btn ${isBanned(u) ? 'bg-green-600' : 'bg-red-600'} text-white px-3 py-1 rounded-lg text-xs font-bold hover:scale-105 transition" data-uid="${u.id}" data-banned="${isBanned(u)}" data-name="${escHtml(u.username || 'User')}">${isBanned(u) ? 'Unban' : 'Ban'}</button>
             </div>
+            ${isBanned(u) ? `<p class="text-xs text-red-300 font-bold pl-12 mb-2"><i class="fas fa-ban mr-1"></i>Diban${toMillis(u.banUntil) ? ` (${escHtml(u.banDuration || '')}) • sisa <span data-ban-until="${toMillis(u.banUntil)}">${banRemainingText(toMillis(u.banUntil))}</span>` : ' sampai dibuka admin'}</p>` : ''}
             <div class="flex flex-wrap gap-3 pl-12">
               <label class="flex items-center gap-2 text-xs"><input type="checkbox" class="role-checkbox role-toggle" data-uid="${u.id}" data-role="pembaca" ${roles.includes('pembaca') ? 'checked' : ''}><span>Pembaca</span></label>
               <label class="flex items-center gap-2 text-xs"><input type="checkbox" class="role-checkbox role-toggle" data-uid="${u.id}" data-role="penulis" ${roles.includes('penulis') ? 'checked' : ''}><span class="text-yellow-400">Novelis</span></label>
@@ -8904,9 +9123,15 @@ async function renderAdminPanel(container) {
       await updateDoc(ref, upd); showToast('Diperbarui');
     });
     aC.querySelectorAll('.ban-btn').forEach(b => b.onclick = async () => {
-      const now = b.dataset.banned === 'true';
-      await updateDoc(doc(db,'users',b.dataset.uid), { banned: !now });
-      loadUsers();
+      const uid = b.dataset.uid;
+      if (uid === currentUser.uid) { showToast('Tidak bisa ban akun sendiri'); return; }
+      const target = users.find(u => u.id === uid);
+      if (hasRole(target, 'owner') && !isOwnerUser(userProfile)) { showToast('Hanya Owner yang bisa ban Owner'); return; }
+      if (b.dataset.banned === 'true') {
+        if (!confirm('Buka ban akun ini sekarang?')) return;
+        await updateDoc(doc(db,'users',uid), { banned: false, banUntil: null, banDuration: '' });
+        loadUsers();
+      } else openBanModal(uid, b.dataset.name, loadUsers);
     });
     aC.querySelectorAll('.featureCreatorBtn').forEach(b => b.onclick = async () => {
       const now = b.dataset.featured === 'true';
@@ -9154,6 +9379,7 @@ async function renderAdminPanel(container) {
         <input id="adminUploadBanner" type="url" placeholder="Banner karya (opsional; kosong = cover)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">
         <select id="adminUploadType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"><option value="novel">Novel</option><option value="komik">Komik</option></select>
         ${categoryChipsField('adminUploadCategories')}
+        ${tagField('adminUploadTags')}
         <textarea id="adminUploadDesc" rows="3" placeholder="Deskripsi" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"></textarea>
         ${coverField('adminUploadCover')}
         <button id="adminUploadSubmit" class="w-full bg-amber-500 text-black font-bold py-3 rounded-full hover:scale-105 transition">Upload</button>
@@ -9169,8 +9395,10 @@ async function renderAdminPanel(container) {
       const desc = document.getElementById('adminUploadDesc').value.trim();
       const coverURL = getCoverValue('adminUploadCover');
       if (!title || !teaser || cats.length === 0 || !coverURL) { showToast('Lengkapi'); return; }
+      const tags = getSelectedCats('adminUploadTags');
+      if (type === 'komik' && !tags.length) { showToast('Komik wajib punya minimal 1 tag'); return; }
       const newAdminWorkRef = await addDoc(collection(db,'works'), {
-        title, teaser, type, category, description: desc, coverURL, bannerURL: (document.getElementById('adminUploadBanner')?.value || '').trim(), status: 'publish',
+        title, teaser, type, category, tags, description: desc, coverURL, bannerURL: (document.getElementById('adminUploadBanner')?.value || '').trim(), status: 'publish',
         authorId: currentUser?.uid || 'admin', authorName: userProfile?.username || 'Admin',
         authorPhotoURL: userProfile?.photoURL || '', authorSosmed: userProfile?.sosmed || {},
         authorLevel: MAX_LEVEL, authorFollowerCount: userProfile?.followerCount || 0,
@@ -9191,7 +9419,7 @@ async function renderAdminPanel(container) {
     const arr = []; snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
     const l = document.getElementById('kL');
     if (arr.length === 0) { l.innerHTML = '<p class="text-slate-400">Belum ada.</p>'; return; }
-    l.innerHTML = arr.map(k => `<div class="comment-card rounded-xl p-3 mb-2 card-anim"><div class="flex gap-2 text-xs mb-1"><span class="text-amber-400 font-semibold">${k.nama}</span><span class="bg-slate-700 px-2 py-0.5 rounded-full">${k.jenis}</span><span class="ml-auto text-slate-500">${fmtDate(k.createdAt)}</span></div><p class="text-sm whitespace-pre-wrap">${k.pesan}</p></div>`).join('');
+    l.innerHTML = arr.map(k => `<div class="comment-card rounded-xl p-3 mb-2 card-anim"><div class="flex gap-2 text-xs mb-1"><span class="text-amber-400 font-semibold">${escHtml(k.nama)}</span><span class="bg-slate-700 px-2 py-0.5 rounded-full">${escHtml(k.jenis)}</span><span class="ml-auto text-slate-500">${fmtDate(k.createdAt)}</span></div><p class="text-sm whitespace-pre-wrap">${escHtml(k.pesan)}</p></div>`).join('');
   }
 
   async function loadBirthday() {
@@ -9405,6 +9633,36 @@ async function renderAdminPanel(container) {
     }
   }
 
+  async function loadTags() {
+    aC.innerHTML = '<p class="text-slate-400 text-sm">Memuat...</p>';
+    await loadCustomCategories();
+    const snap = await getDocs(collection(db, 'works'));
+    const count = {}; snap.forEach(d => workTags(d.data()).forEach(t => { count[t] = (count[t] || 0) + 1; }));
+    const list = [...customTags].sort((a, b) => a.name.localeCompare(b.name));
+    aC.innerHTML = `<div class="card-bg rounded-2xl p-4 mb-3"><h3 class="font-bold mb-2">Tag bawaan</h3>
+        <div class="flex flex-wrap gap-2">${DEFAULT_TAGS.map(t => `<span class="bg-slate-700 px-3 py-1 rounded-full text-xs">#${t} • ${count[t] || 0} karya</span>`).join('')}</div></div>
+      <h3 class="font-bold mb-2">Tag buatan user (${list.length})</h3>
+      <div class="space-y-2">${list.map(t => `<div class="card-bg rounded-xl p-3 flex items-center gap-3">
+          <div class="flex-1 min-w-0"><p class="font-bold text-sm text-sky-600">#${escHtml(t.name)}</p>
+          <p class="text-xs text-slate-400">Dibuat oleh <b>${escHtml(usersCache[t.createdBy]?.username || t.createdByName || 'Tidak diketahui')}</b> • ${count[t.name] || 0} karya</p>
+          <p class="text-[10px] text-slate-500 break-all">ID: ${escHtml(t.createdBy || '-')}</p></div>
+          <button class="delTagBtn bg-red-600 text-white px-3 py-2 rounded-lg text-xs font-bold" data-id="${escHtml(t.id)}"><i class="fas fa-trash mr-1"></i>Hapus</button>
+        </div>`).join('') || '<p class="text-slate-400 text-sm">Belum ada tag buatan user.</p>'}</div>`;
+    aC.querySelectorAll('.delTagBtn').forEach(b => b.onclick = async () => {
+      const tag = customTags.find(t => t.id === b.dataset.id);
+      if (!tag || !confirm(`Hapus tag "${tag.name}"? Tag ini juga dilepas dari semua karya.`)) return;
+      b.disabled = true;
+      try {
+        await deleteDoc(doc(db, 'custom_categories', tag.id));
+        const used = await getDocs(query(collection(db, 'works'), where('tags', 'array-contains', tag.name)));
+        for (const d of used.docs) await updateDoc(d.ref, { tags: arrayRemove(tag.name) });
+        showToast('Tag dihapus');
+      } catch (e) { showToast('Gagal hapus tag: ' + e.message, 5000); }
+      loadTags();
+    });
+  }
+
+  document.getElementById('adminTabTags').onclick = loadTags;
   document.getElementById('adminTabUsers').onclick = loadUsers;
   document.getElementById('adminTabWorks').onclick = loadAdminWorks;
   document.getElementById('adminTabReport').onclick = loadReportTab;
