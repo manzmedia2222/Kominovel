@@ -2302,18 +2302,22 @@ function openBanModal(uid, username, onDone) {
 // ===== TAG KARYA ===========================================
 const DEFAULT_TAGS = ['Manga', 'Webtoon', 'Komik', 'Novel'];
 let customTags = [];
-function workTags(w) { return Array.isArray(w?.tags) ? w.tags.filter(Boolean) : []; }
+function workTags(w) { return Array.isArray(w?.tags) ? w.tags.filter(Boolean).slice(0, 1) : []; }
 function allTagNames(extra = []) {
   const seen = new Map();
   [...DEFAULT_TAGS, ...customTags.map(t => t.name), ...extra].forEach(n => { if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); });
   return [...seen.values()];
 }
 function tagChipHtml(name, checked) {
-  return `<label class="cat-chip"><input type="checkbox" value="${escHtml(name)}" ${checked ? 'checked' : ''}><span>${escHtml(name)}</span></label>`;
+  return `<label class="cat-chip"><input type="checkbox" value="${escHtml(name)}" onchange="window.pickOneTag(this)" ${checked ? 'checked' : ''}><span>${escHtml(name)}</span></label>`;
 }
+window.pickOneTag = (el) => {
+  if (el.checked) el.closest('label').parentElement.querySelectorAll('input').forEach(c => { if (c !== el) c.checked = false; });
+};
 function tagField(id, selected = []) {
+  selected = selected.slice(0, 1);
   return `<div class="bg-slate-900/50 border border-sky-500/30 rounded-xl p-3">
-    <label class="block text-xs font-semibold text-sky-400 mb-2">Tag <span class="text-red-400">* wajib untuk komik</span></label>
+    <label class="block text-xs font-semibold text-sky-400 mb-2">Tag (pilih 1) <span class="text-red-400">* wajib untuk komik</span></label>
     <div id="${id}" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">${allTagNames(selected).map(t => tagChipHtml(t, selected.includes(t))).join('')}</div>
     <div class="flex gap-2 mt-2">
       <input type="text" id="${id}-new" maxlength="20" placeholder="Buat tag sendiri" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" onkeydown="if(event.key==='Enter'){event.preventDefault();window.addCustomTag('${id}')}">
@@ -2339,14 +2343,25 @@ window.addCustomTag = async (id) => {
     } catch (e) { showToast('Gagal membuat tag: ' + e.message); return; }
   }
   const existing = [...box.querySelectorAll('input')].find(c => c.value.toLowerCase() === name.toLowerCase());
-  if (existing) existing.checked = true;
-  else box.insertAdjacentHTML('beforeend', tagChipHtml(name, true));
+  if (!existing) box.insertAdjacentHTML('beforeend', tagChipHtml(name, false));
+  const chip = existing || box.querySelector('label:last-child input');
+  chip.checked = true;
+  window.pickOneTag(chip);
   inp.value = '';
 };
-// Label tag yang menempel di atas gambar sampul (pojok kiri bawah).
-function coverTags(w, max = 3, cls = 'text-[10px]') {
-  const tags = workTags(w).slice(0, max);
-  return tags.length ? `<div class="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1 pointer-events-none" style="z-index:5;text-shadow:0 1px 2px rgba(0,0,0,.5)">${tags.map(t => `<span class="${cls} px-2 py-0.5 rounded-md font-bold shadow max-w-full truncate" style="background:#0369a1;color:#fff">${escHtml(t)}</span>`).join('')}</div>` : '';
+// Warna label tag: bawaan punya warna tetap, tag buatan user dapat warna dari namanya.
+const TAG_COLORS = { manga:'#dc2626', webtoon:'#16a34a', komik:'#2563eb', novel:'#9333ea' };
+const TAG_PALETTE = ['#db2777','#ea580c','#0d9488','#4f46e5','#0891b2','#be123c','#7c3aed','#0369a1'];
+function tagColor(name) {
+  const k = String(name).toLowerCase();
+  return TAG_COLORS[k] || TAG_PALETTE[[...k].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0) % TAG_PALETTE.length];
+}
+// Label tag di pojok kiri atas sampul (bawah tetap untuk view & like). Turun sedikit kalau sudah ada badge status.
+function coverTags(w, cls = 'text-[10px]') {
+  const tag = workTags(w)[0];
+  if (!tag) return '';
+  const top = workStatusBadge(w) ? '2.25rem' : '.5rem';
+  return `<span class="${cls} px-2 py-0.5 rounded-md font-bold shadow truncate pointer-events-none" style="position:absolute;left:.5rem;top:${top};max-width:55%;z-index:5;background:${tagColor(tag)}!important;color:#fff!important">${escHtml(tag)}</span>`;
 }
 function tagBadges(w, cls = 'text-[10px]') {
   return workTags(w).map(t => `<span class="${cls} px-2 py-0.5 rounded-full font-bold bg-sky-700 text-white">#${escHtml(t)}</span>`).join('');
@@ -4528,7 +4543,7 @@ window.openEditWorkModal = async (wid) => {
       return;
     }
     if (teaser.length > 150) { showToast('Teaser max 150'); return; }
-    if (type === 'komik' && !tags.length) { showToast('Komik wajib punya minimal 1 tag'); return; }
+    if (type === 'komik' && !tags.length) { showToast('Komik wajib pilih 1 tag'); return; }
     const btn = document.getElementById('saveEditW');
     btn.disabled = true;
     btn.innerHTML = '<span class="uploading-spinner"></span>Menyimpan...';
@@ -4613,7 +4628,7 @@ function renderReviewReaderModal() {
       <div class="review-card mb-4">
         <div class="flex items-start gap-3">
           <div class="w-16 h-22 bg-slate-800 rounded-lg overflow-hidden flex-shrink-0 relative">
-            ${coverTags(w, 1, 'text-[8px]')}
+            ${coverTags(w, 'text-[8px]')}
             ${w.coverURL ? `<img src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(w.coverURL))}','Sampul: ${escAttr(w.title)}')">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-2xl text-slate-600"></i></div>`}
           </div>
           <div class="flex-1 min-w-0">
@@ -6869,7 +6884,7 @@ function renderSlideCard(work, idx, newIds = new Set()) {
           ${workStatusBadge(work)}
           ${statusLabel(work.isTamat)}
           ${resumeBadge}
-          ${coverTags(work, 2, 'text-[9px]')}
+          ${coverTags(work, 'text-[9px]')}
           ${reportBadge}
           <div class="absolute bottom-1 left-1 right-1 flex justify-between items-center pointer-events-none">
             <span class="view-badge bg-black/70 backdrop-blur px-1.5 py-0.5 rounded-full text-[9px]"><i class="fas fa-eye"></i> <span data-view-id="${work.id}" data-val="${work.views || 0}">${formatCount(work.views || 0)}</span></span>
@@ -7685,7 +7700,7 @@ async function renderReader(container, novelId, chapterId = null) {
           <div class="w-full md:w-48 h-64 bg-slate-800 rounded-xl overflow-hidden flex-shrink-0 relative">
             ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(work.coverURL))}','Sampul: ${escAttr(work.title)}')" onerror="this.style.display='none';">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-5xl text-slate-600"></i></div>`}
             ${statusLabel(work.isTamat)}
-            ${coverTags(work, 6, 'text-xs')}
+            ${coverTags(work, 'text-xs')}
           </div>
           <div class="flex-1">
             <h1 class="text-xl md:text-2xl font-black">${escHtml(work.title || '')}${isUnggulanAuthor ? ' <span class="unggulan-tag">⭐ UNGGULAN</span>' : ''}</h1>
@@ -8703,7 +8718,7 @@ async function renderCreatorDashboard(container) {
       if (rawBannerURL && !bannerURL) { showToast('URL banner harus menggunakan http:// atau https:// yang valid.'); return; }
       if (!title || !teaser || cats.length === 0 || !coverURL) { showToast('Lengkapi field *'); return; }
       if (teaser.length > 150) { showToast('Teaser max 150'); return; }
-      if (type === 'komik' && !tags.length) { showToast('Komik wajib punya minimal 1 tag'); return; }
+      if (type === 'komik' && !tags.length) { showToast('Komik wajib pilih 1 tag'); return; }
       const btn = document.getElementById('uploadSubmit');
       btn.disabled = true; btn.innerHTML = '<span class="uploading-spinner"></span>Menyimpan...';
       try {
@@ -9461,7 +9476,7 @@ async function renderAdminPanel(container) {
       const coverURL = getCoverValue('adminUploadCover');
       if (!title || !teaser || cats.length === 0 || !coverURL) { showToast('Lengkapi'); return; }
       const tags = getSelectedCats('adminUploadTags');
-      if (type === 'komik' && !tags.length) { showToast('Komik wajib punya minimal 1 tag'); return; }
+      if (type === 'komik' && !tags.length) { showToast('Komik wajib pilih 1 tag'); return; }
       const newAdminWorkRef = await addDoc(collection(db,'works'), {
         title, teaser, type, category, tags, description: desc, coverURL, bannerURL: (document.getElementById('adminUploadBanner')?.value || '').trim(), status: 'publish',
         authorId: currentUser?.uid || 'admin', authorName: userProfile?.username || 'Admin',
