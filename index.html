@@ -1721,7 +1721,7 @@ html[data-theme="light"]{--kn-glass:rgba(255,249,237,.78);--kn-glass-strong:rgba
 #creatorTabUpload.bg-amber-500,#creatorTabManage.bg-amber-500,#creatorTabCollab.bg-amber-500{background:var(--ac-g)!important;color:var(--ac-ink)!important;border-color:rgba(255,197,85,.55)!important;box-shadow:0 7px 20px rgba(255,165,31,.20)!important}
 /* Floating Komi dan panel kaca */
 #komiFloatRoot{transition:opacity .24s ease,transform .24s ease,visibility .24s ease;will-change:opacity,transform}
-#komiFloatToggle{border-radius:50%;background:var(--kn-glass)!important;border:1px solid var(--kn-glass-line)!important;backdrop-filter:blur(15px) saturate(150%)!important;-webkit-backdrop-filter:blur(15px) saturate(150%)!important;box-shadow:0 10px 28px rgba(0,0,0,.28),inset 0 1px 0 var(--kn-glass-shine);overflow:hidden}
+#komiFloatToggle{touch-action:none;cursor:grab!important;user-select:none;-webkit-user-select:none;border-radius:50%;background:var(--kn-glass)!important;border:1px solid var(--kn-glass-line)!important;backdrop-filter:blur(15px) saturate(150%)!important;-webkit-backdrop-filter:blur(15px) saturate(150%)!important;box-shadow:0 10px 28px rgba(0,0,0,.28),inset 0 1px 0 var(--kn-glass-shine);overflow:hidden}
 #komiFloatPanel{background:linear-gradient(145deg,rgba(55,37,16,.82),rgba(19,14,8,.88))!important;border:1px solid rgba(255,218,153,.25)!important;backdrop-filter:blur(26px) saturate(165%)!important;-webkit-backdrop-filter:blur(26px) saturate(165%)!important;box-shadow:0 26px 75px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.15),0 0 30px rgba(255,165,31,.09)!important}
 html[data-theme="light"] #komiFloatPanel{background:linear-gradient(145deg,rgba(255,250,239,.94),rgba(255,241,214,.92))!important;color:#2a1a06!important}
 #komiFloatPanel .komi-float-action{background:rgba(255,255,255,.075)!important;border-color:rgba(255,232,190,.17)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
@@ -10170,9 +10170,46 @@ function initGlobalReleaseNotifications(){
     catch(e){console.warn('Menggunakan kontak WhatsApp default:',e.message);}
     fillContactSelect($('komiContactSelect'));fillContactSelect($('komiFeedbackContact'));
   };
-  function openPanel(){panel.classList.add('open');panel.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');}
+  function placePanel(){
+    const rootRect=$('komiFloatRoot').getBoundingClientRect();
+    const panelWidth=Math.min(360,window.innerWidth-28);
+    const panelHeight=Math.min(panel.scrollHeight,window.innerHeight*.76);
+    panel.style.left='';panel.style.right='';panel.style.top='';panel.style.bottom='';
+    if(rootRect.left < panelWidth + 20){panel.style.left='0';panel.style.right='auto';}
+    else{panel.style.right='0';panel.style.left='auto';}
+    if(rootRect.top < panelHeight + 24){panel.style.top='calc(100% + 10px)';panel.style.bottom='auto';}
+    else{panel.style.bottom='calc(100% + 10px)';panel.style.top='auto';}
+  }
+  function openPanel(){placePanel();panel.classList.add('open');panel.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');}
   function closePanel(){panel.classList.remove('open');panel.setAttribute('aria-hidden','true');toggle.setAttribute('aria-expanded','false');}
-  toggle.addEventListener('click',()=>panel.classList.contains('open')?closePanel():openPanel());
+  let suppressNextClick=false,dragState=null;
+  const floatRoot=$('komiFloatRoot'),positionKey='kominovel_komi_float_position_v1';
+  function clampFloat(x,y){const r=floatRoot.getBoundingClientRect();const w=r.width||86,h=r.height||86;return {x:Math.max(6,Math.min(window.innerWidth-w-6,x)),y:Math.max(6,Math.min(window.innerHeight-h-6,y))};}
+  function setFloatPosition(x,y,save){const pos=clampFloat(x,y);floatRoot.style.left=pos.x+'px';floatRoot.style.top=pos.y+'px';floatRoot.style.right='auto';floatRoot.style.bottom='auto';if(save){try{localStorage.setItem(positionKey,JSON.stringify(pos));}catch(e){}}}
+  try{const saved=JSON.parse(localStorage.getItem(positionKey)||'null');if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)){requestAnimationFrame(()=>setFloatPosition(saved.x,saved.y,false));}else{requestAnimationFrame(()=>{const r=floatRoot.getBoundingClientRect();setFloatPosition(window.innerWidth-r.width-18,window.innerHeight-r.height-100,false);});}}catch(e){requestAnimationFrame(()=>{const r=floatRoot.getBoundingClientRect();setFloatPosition(window.innerWidth-r.width-18,window.innerHeight-r.height-100,false);});}
+  toggle.style.touchAction='none';toggle.style.cursor='grab';
+  toggle.addEventListener('pointerdown',e=>{
+    if(e.button!==undefined&&e.button!==0)return;
+    const r=floatRoot.getBoundingClientRect();dragState={id:e.pointerId,startX:e.clientX,startY:e.clientY,left:r.left,top:r.top,moved:false};
+    try{toggle.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  toggle.addEventListener('pointermove',e=>{
+    if(!dragState||dragState.id!==e.pointerId)return;
+    const dx=e.clientX-dragState.startX,dy=e.clientY-dragState.startY;
+    if(!dragState.moved&&Math.hypot(dx,dy)<6)return;
+    if(!dragState.moved){dragState.moved=true;closePanel();toggle.style.cursor='grabbing';}
+    setFloatPosition(dragState.left+dx,dragState.top+dy,false);
+    e.preventDefault();
+  });
+  function finishFloatDrag(e){
+    if(!dragState|| (e&&dragState.id!==e.pointerId))return;
+    if(dragState.moved){const r=floatRoot.getBoundingClientRect();setFloatPosition(r.left,r.top,true);suppressNextClick=true;setTimeout(()=>{suppressNextClick=false;},350);}
+    dragState=null;toggle.style.cursor='grab';
+  }
+  toggle.addEventListener('pointerup',finishFloatDrag);
+  toggle.addEventListener('pointercancel',finishFloatDrag);
+  toggle.addEventListener('click',()=>{if(suppressNextClick){suppressNextClick=false;return;}panel.classList.contains('open')?closePanel():openPanel();});
+  window.addEventListener('resize',()=>{const r=floatRoot.getBoundingClientRect();setFloatPosition(r.left,r.top,true);if(panel.classList.contains('open'))placePanel();});
   $('komiFloatClose').addEventListener('click',closePanel);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
   $('komiCreatorGuide').addEventListener('click',()=>{closePanel();if(typeof navTo==='function')navTo('jadi-kreator');else location.hash='jadi-kreator';});
@@ -10185,4 +10222,11 @@ function initGlobalReleaseNotifications(){
 </script>
 <!-- ===== END FLOATING KOMI ASSISTANT ===== -->
 
+
+<style id="komi-float-drag-overrides">
+#komiFloatRoot{right:auto;bottom:auto;left:auto;top:auto;touch-action:none}
+#komiFloatToggle{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#komiFloatToggle:active{cursor:grabbing}
+#komiFloatPanel{max-width:calc(100vw - 28px)}
+</style>
 </body>
