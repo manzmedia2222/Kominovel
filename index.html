@@ -1702,6 +1702,73 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 @media(prefers-reduced-motion:reduce){#komiLogoutConfirm.show,#komiLogoutCard{animation:none}}
 </style>
 
+<style id="kn-glass-refresh-v1">
+/* ===== Glass refresh: premium dark glass + gold ===== */
+:root{--kn-glass:rgba(27,18,9,.70);--kn-glass-strong:rgba(24,16,8,.86);--kn-glass-line:rgba(255,232,190,.18);--kn-glass-shine:rgba(255,255,255,.10)}
+html[data-theme="light"]{--kn-glass:rgba(255,249,237,.78);--kn-glass-strong:rgba(255,250,240,.92);--kn-glass-line:rgba(155,100,24,.20);--kn-glass-shine:rgba(255,255,255,.72)}
+/* Header kaca */
+#app>header{background:var(--kn-glass)!important;border:1px solid var(--kn-glass-line)!important;backdrop-filter:blur(20px) saturate(150%)!important;-webkit-backdrop-filter:blur(20px) saturate(150%)!important;box-shadow:0 12px 34px rgba(0,0,0,.22),inset 0 1px 0 var(--kn-glass-shine)!important}
+/* Navigasi bawah kaca */
+#bottomNav.nav-bottom{background:var(--kn-glass-strong)!important;border:1px solid var(--kn-glass-line)!important;backdrop-filter:blur(26px) saturate(165%)!important;-webkit-backdrop-filter:blur(26px) saturate(165%)!important;box-shadow:0 18px 48px rgba(0,0,0,.42),inset 0 1px 0 var(--kn-glass-shine),0 0 24px rgba(255,165,31,.07)!important}
+#bottomNav .nav-bottom-item.active>i,#bottomNav .nav-bottom-center.active .center-icon-wrap{box-shadow:0 7px 20px rgba(255,165,31,.28)!important}
+/* Search kaca */
+.kn-search{background:var(--kn-glass)!important;border:1px solid var(--kn-glass-line)!important;backdrop-filter:blur(16px) saturate(145%)!important;-webkit-backdrop-filter:blur(16px) saturate(145%)!important;box-shadow:inset 0 1px 0 var(--kn-glass-shine),0 8px 24px rgba(0,0,0,.12)!important}
+.kn-search:focus-within{border-color:rgba(255,183,64,.72)!important;box-shadow:0 0 0 3px rgba(255,165,31,.13),inset 0 1px 0 var(--kn-glass-shine)!important}
+/* Popup dan modal umum */
+#modalContainer .card-bg,#modalContainer .bg-slate-900,#modalContainer .bg-slate-800,#modalContainer>div>div,.modal-overlay>div{background:var(--kn-glass-strong)!important;border:1px solid var(--kn-glass-line)!important;backdrop-filter:blur(22px) saturate(155%)!important;-webkit-backdrop-filter:blur(22px) saturate(155%)!important;box-shadow:0 24px 70px rgba(0,0,0,.42),inset 0 1px 0 var(--kn-glass-shine)!important}
+/* Tab dashboard kreator */
+#creatorTabUpload,#creatorTabManage,#creatorTabCollab{border:1px solid var(--kn-glass-line)!important;background:var(--kn-glass)!important;color:var(--tx2)!important;backdrop-filter:blur(14px) saturate(145%)!important;-webkit-backdrop-filter:blur(14px) saturate(145%)!important;box-shadow:inset 0 1px 0 var(--kn-glass-shine)!important;transition:background .2s,border-color .2s,color .2s,transform .2s}
+#creatorTabUpload.bg-amber-500,#creatorTabManage.bg-amber-500,#creatorTabCollab.bg-amber-500{background:var(--ac-g)!important;color:var(--ac-ink)!important;border-color:rgba(255,197,85,.55)!important;box-shadow:0 7px 20px rgba(255,165,31,.20)!important}
+/* Floating Komi dan panel kaca */
+#komiFloatRoot{transition:opacity .24s ease,transform .24s ease,visibility .24s ease;will-change:opacity,transform}
+#komiFloatToggle{border-radius:50%;background:var(--kn-glass)!important;border:1px solid var(--kn-glass-line)!important;backdrop-filter:blur(15px) saturate(150%)!important;-webkit-backdrop-filter:blur(15px) saturate(150%)!important;box-shadow:0 10px 28px rgba(0,0,0,.28),inset 0 1px 0 var(--kn-glass-shine);overflow:hidden}
+#komiFloatPanel{background:linear-gradient(145deg,rgba(55,37,16,.82),rgba(19,14,8,.88))!important;border:1px solid rgba(255,218,153,.25)!important;backdrop-filter:blur(26px) saturate(165%)!important;-webkit-backdrop-filter:blur(26px) saturate(165%)!important;box-shadow:0 26px 75px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.15),0 0 30px rgba(255,165,31,.09)!important}
+html[data-theme="light"] #komiFloatPanel{background:linear-gradient(145deg,rgba(255,250,239,.94),rgba(255,241,214,.92))!important;color:#2a1a06!important}
+#komiFloatPanel .komi-float-action{background:rgba(255,255,255,.075)!important;border-color:rgba(255,232,190,.17)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+#komiFloatPanel #komiFeedbackForm{background:rgba(8,7,5,.32)!important;border-color:rgba(255,232,190,.18)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+/* Konfirmasi logout: dipertahankan, tampil sebagai dialog kaca */
+#komiLogoutConfirm{background:rgba(8,6,3,.66)!important;backdrop-filter:blur(12px) saturate(135%)!important;-webkit-backdrop-filter:blur(12px) saturate(135%)!important}
+#komiLogoutCard{background:linear-gradient(145deg,rgba(62,43,18,.86),rgba(22,16,9,.91))!important;border:1px solid rgba(255,218,153,.30)!important;backdrop-filter:blur(28px) saturate(160%)!important;-webkit-backdrop-filter:blur(28px) saturate(160%)!important;box-shadow:0 28px 90px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.16),0 0 28px rgba(255,165,31,.08)!important}
+html[data-theme="light"] #komiLogoutCard{background:linear-gradient(145deg,rgba(255,251,241,.96),rgba(255,240,213,.94))!important;color:#2a1a06!important}
+#komiLogoutCancel{background:rgba(255,255,255,.09)!important;border:1px solid var(--kn-glass-line)!important;backdrop-filter:blur(10px)!important}
+/* Jangan mengaburkan atau menimpa area baca */
+.reader-images,.novel-chapter-text{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* Floating tidak tampil di reader; pada halaman lain menghilang saat scroll */
+body.kn-reader-page #komiFloatRoot{display:none!important}
+#komiFloatRoot.kn-float-hidden{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transform:translateY(12px) scale(.94)!important}
+@media(prefers-reduced-motion:reduce){#komiFloatRoot,#komiFloatPanel,#bottomNav{transition:none!important}}
+</style>
+<script id="kn-floating-visibility-v1">
+(function(){
+  const root=document.getElementById('komiFloatRoot');
+  if(!root)return;
+  const isReader=()=>/\/reader(?:\/|$)/i.test(location.pathname)||/reader/i.test(location.hash);
+  let hideTimer=0,lastY=window.scrollY||0;
+  function syncRoute(){
+    const reader=isReader();
+    document.body.classList.toggle('kn-reader-page',reader);
+    if(reader){root.classList.remove('kn-float-hidden');}
+    else if((window.scrollY||0)>100){root.classList.add('kn-float-hidden');}
+    else root.classList.remove('kn-float-hidden');
+  }
+  window.addEventListener('scroll',function(){
+    if(isReader())return;
+    const y=window.scrollY||0;
+    if(Math.abs(y-lastY)>2){root.classList.add('kn-float-hidden');}
+    lastY=y;
+    clearTimeout(hideTimer);
+    hideTimer=setTimeout(function(){if(!isReader())root.classList.remove('kn-float-hidden');},650);
+  },{passive:true});
+  window.addEventListener('popstate',syncRoute);
+  window.addEventListener('hashchange',syncRoute);
+  const originalPush=history.pushState;
+  history.pushState=function(){const result=originalPush.apply(this,arguments);setTimeout(syncRoute,0);return result;};
+  const originalReplace=history.replaceState;
+  history.replaceState=function(){const result=originalReplace.apply(this,arguments);setTimeout(syncRoute,0);return result;};
+  syncRoute();
+})();
+</script>
+
 </head><body class="min-h-screen">
 
 <div id="app" class="max-w-7xl mx-auto p-3 md:p-4 pb-24">
