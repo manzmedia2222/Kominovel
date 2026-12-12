@@ -1683,9 +1683,10 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 #komiFloatToggle{width:86px;height:86px;border:0;background:transparent;padding:0;cursor:pointer;filter:drop-shadow(0 7px 13px #0009);transition:transform .2s}
 #komiFloatToggle:hover{transform:translateY(-4px) scale(1.04)}
 #komiFloatToggle img{width:100%;height:100%;object-fit:contain}
-#komiFloatPanel{position:absolute;right:0;bottom:86px;width:min(340px,calc(100vw - 28px));max-height:min(72vh,620px);overflow:auto;background:#171727;border:1px solid rgba(251,191,36,.35);border-radius:22px;box-shadow:0 18px 60px #000b;padding:16px;color:#f8fafc;opacity:0;visibility:hidden;transform:translateY(12px) scale(.97);transform-origin:bottom right;transition:.22s ease}
+#komiFloatPanel{position:absolute;right:0;bottom:86px;width:min(360px,calc(100vw - 28px));max-height:min(76vh,640px);overflow:auto;background:linear-gradient(145deg,rgba(36,35,54,.78),rgba(15,17,31,.76));border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.42);border-radius:24px;box-shadow:0 24px 70px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.16),0 0 28px rgba(245,158,11,.10);backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%);padding:18px;color:#f8fafc;opacity:0;visibility:hidden;transform:translateY(12px) scale(.97);transform-origin:bottom right;transition:opacity .22s ease,transform .22s ease,visibility .22s ease}
 #komiFloatPanel.open{opacity:1;visibility:visible;transform:translateY(0) scale(1)}
-.komi-float-head{display:flex;align-items:center;gap:11px;margin-bottom:14px}.komi-float-head img{width:58px;height:58px;object-fit:contain;background:#24243a;border-radius:16px}.komi-float-action{display:flex;align-items:center;gap:11px;width:100%;padding:12px 13px;margin-top:8px;border:1px solid #34344b;border-radius:14px;background:#202035;color:#f8fafc;text-align:left;font-weight:700;font-size:13px;cursor:pointer}.komi-float-action:hover{border-color:#fbbf24;background:#292941}.komi-float-action i{width:22px;text-align:center;color:#fbbf24;font-size:16px}.komi-float-close{margin-left:auto;background:#303047;color:#cbd5e1;border-radius:50%;width:30px;height:30px;font-size:18px}
+#komiFloatPanel:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(125deg,rgba(255,255,255,.12),transparent 34%,transparent 72%,rgba(251,191,36,.06));mix-blend-mode:screen}
+.komi-float-head{display:flex;align-items:center;gap:11px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.13)}.komi-float-head img{width:58px;height:58px;object-fit:contain;background:#24243a;border-radius:16px}.komi-float-action{display:flex;align-items:center;gap:11px;width:100%;padding:12px 13px;margin-top:8px;border:1px solid #34344b;border-radius:14px;background:rgba(255,255,255,.075);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#f8fafc;text-align:left;font-weight:700;font-size:13px;cursor:pointer}.komi-float-action:hover{border-color:rgba(251,191,36,.7);background:rgba(251,191,36,.13);transform:translateY(-1px)}.komi-float-action i{width:22px;text-align:center;color:#fbbf24;font-size:16px}.komi-float-close{margin-left:auto;background:#303047;color:#cbd5e1;border-radius:50%;width:30px;height:30px;font-size:18px}
 #komiFeedbackForm{display:none;margin-top:12px;padding:12px;border-radius:15px;background:#10101d;border:1px solid #34344b}#komiFeedbackForm.show{display:block}#komiFeedbackForm input,#komiFeedbackForm select,#komiFeedbackForm textarea,#komiContactSelect{width:100%;background:#24243a;border:1px solid #41415a;border-radius:10px;padding:10px;color:#f8fafc;font-size:13px;margin-top:7px}#komiFeedbackForm textarea{min-height:100px;resize:vertical}#komiFeedbackSend{width:100%;margin-top:9px;background:#16a34a;color:white;font-weight:800;padding:11px;border-radius:11px}
 #komiLoadingArt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px 12px 28px;text-align:center;min-height:220px}#komiLoadingArt img{width:min(190px,48vw);height:155px;object-fit:contain;filter:drop-shadow(0 8px 18px #0006)}#komiLoadingArt .komi-loading-ring{width:30px;height:30px;border:3px solid rgba(251,191,36,.22);border-top-color:#fbbf24;border-right-color:#fbbf24;border-radius:50%;animation:komiLoadSpin .8s linear infinite}@keyframes komiLoadSpin{to{transform:rotate(360deg)}}
 @media(max-width:480px){#komiFloatRoot{right:10px;bottom:calc(78px + env(safe-area-inset-bottom))}#komiFloatToggle{width:72px;height:72px}#komiFloatPanel{bottom:76px}}
@@ -1821,7 +1822,19 @@ const REPORT_REASONS = [
 ];
 
 let currentUser = null, userProfile = null;
-let currentContentType = 'komik', currentCategory = 'all', currentSearch = '';
+const initialSearchParams = new URLSearchParams(window.location.search);
+let currentContentType = initialSearchParams.get('type') === 'novel' ? 'novel' : 'komik', currentCategory = 'all', currentSearch = initialSearchParams.get('q') || '';
+function syncHomeSearchUrl(term = currentSearch) {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const clean = String(term || '').trim();
+    if (clean) params.set('q', clean); else params.delete('q');
+    if (currentContentType === 'novel') params.set('type', 'novel'); else params.delete('type');
+    const query = params.toString();
+    const next = window.location.pathname + (query ? '?' + query : '') + window.location.hash;
+    history.replaceState(history.state, '', next);
+  } catch (e) { console.warn('URL pencarian tidak dapat diperbarui:', e); }
+}
 let selectedCategories = [];
 let worksUnsub = null;
 let usersCacheUnsub = null;
@@ -6634,12 +6647,13 @@ async function renderHome(container) {
   document.getElementById('homeProcessKomik').addEventListener('click', () => navTo('baru-komik'));
   document.getElementById('homeProcessNovel').addEventListener('click', () => navTo('baru-novel'));
 
-  document.getElementById('tabKomik').onclick = () => { currentContentType = 'komik'; renderPage(); };
-  document.getElementById('tabNovel').onclick = () => { currentContentType = 'novel'; renderPage(); };
+  document.getElementById('tabKomik').onclick = () => { currentContentType = 'komik'; syncHomeSearchUrl(); renderPage(); };
+  document.getElementById('tabNovel').onclick = () => { currentContentType = 'novel'; syncHomeSearchUrl(); renderPage(); };
   const doSearch = async () => {
     const value=document.getElementById('searchInput').value.trim();
     if (value) await trackSearchKeyword(value);
     currentSearch=value;
+    syncHomeSearchUrl(value);
     renderPage();
   };
   document.getElementById('searchBtn').onclick = doSearch;
@@ -6649,6 +6663,7 @@ async function renderHome(container) {
     liveSearchTimer=setTimeout(() => {
       const value=document.getElementById('searchInput')?.value.trim() || '';
       currentSearch=value;
+      syncHomeSearchUrl(value);
       renderPage();
     }, 450);
   });
@@ -6804,6 +6819,7 @@ async function renderHome(container) {
     if(inp) inp.value=keyword;
     await trackSearchKeyword(keyword);
     currentSearch=keyword;
+    syncHomeSearchUrl(keyword);
     renderPage();
   };
 }
@@ -8674,6 +8690,21 @@ window.playTutorialVideo = (btn) => {
   frame.innerHTML = '<iframe src="https://www.youtube.com/embed/' + TUTORIAL_VIDEO_ID + '?autoplay=1&rel=0&playsinline=1&modestbranding=1" title="Video Tutorial Upload Komik" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
 };
 
+function setCreatorActiveTab(active) {
+  const ids = { upload: 'creatorTabUpload', manage: 'creatorTabManage', collab: 'creatorTabCollab' };
+  Object.entries(ids).forEach(([key,id]) => {
+    const button = document.getElementById(id); if (!button) return;
+    const selected = key === active;
+    button.classList.toggle('bg-amber-500', selected);
+    button.classList.toggle('text-black', selected);
+    button.classList.toggle('font-bold', selected);
+    button.classList.toggle('bg-slate-800', !selected);
+    button.classList.toggle('text-slate-300', !selected);
+    button.classList.toggle('hover:bg-slate-700', !selected);
+    button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+  });
+}
+
 async function renderCreatorDashboard(container) {
   container.innerHTML = `
     <div class="flex justify-between items-center mb-6 flex-wrap gap-2">
@@ -8695,6 +8726,7 @@ async function renderCreatorDashboard(container) {
   const cC = document.getElementById('creatorContent');
 
   async function loadUploadForm() {
+    setCreatorActiveTab('upload');
     const canN = hasRole(userProfile,'penulis') || isAdminUser(userProfile);
     const canK = hasRole(userProfile,'komikus') || isAdminUser(userProfile);
     let opts = ''; if (canN) opts += '<option value="novel">Novel</option>'; if (canK) opts += '<option value="komik">Komik</option>';
@@ -8775,6 +8807,7 @@ async function renderCreatorDashboard(container) {
   }
 
   async function loadManage() {
+    setCreatorActiveTab('manage');
     cC.innerHTML = `<div class="card-bg rounded-2xl p-6 card-anim"><h3 class="font-bold mb-4">Karya Saya</h3><div id="mW" class="space-y-4">Memuat...</div></div>`;
     const snap = await getDocs(query(collection(db,'works'), where('authorId','==',currentUser.uid)));
     const works = []; snap.forEach(d => works.push({ id: d.id, ...d.data() }));
@@ -9012,7 +9045,7 @@ async function renderCreatorDashboard(container) {
   }
   document.getElementById('creatorTabUpload').onclick = loadUploadForm;
   document.getElementById('creatorTabManage').onclick = loadManage;
-  document.getElementById('creatorTabCollab').onclick = () => renderMyCollaborations(cC);
+  document.getElementById('creatorTabCollab').onclick = () => { setCreatorActiveTab('collab'); renderMyCollaborations(cC); };
   loadManage();
 }
 
@@ -10064,7 +10097,7 @@ function initGlobalReleaseNotifications(){
   if(!panel||!toggle)return;
   function normalizeNumber(value){let n=String(value||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);return n;}
   window.getKomiContacts=()=>contacts.map(c=>({...c}));
-  function fillContactSelect(select){if(!select)return;select.innerHTML=contacts.map((c,i)=>`<option value="${i}">${c.name.replace(/[<>"&]/g,'')} · ${c.number}</option>`).join('');}
+  function fillContactSelect(select){if(!select)return;select.innerHTML=contacts.map((c,i)=>`<option value="${i}">${c.name.replace(/[<>"&]/g,'')}</option>`).join('');}
   window.loadKomiSupportContacts=async function(){
     try{const snap=await getDoc(doc(db,'settings','supportContacts'));if(snap.exists()&&Array.isArray(snap.data().contacts)){const list=snap.data().contacts.filter(c=>c&&c.name&&c.number).map(c=>({name:String(c.name).slice(0,40),number:String(c.number)}));if(list.length)contacts=list;}}
     catch(e){console.warn('Menggunakan kontak WhatsApp default:',e.message);}
