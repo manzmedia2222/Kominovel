@@ -1680,7 +1680,7 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 
 <style id="komi-floating-styles">
 #komiFloatRoot{position:fixed;right:18px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:99990;font-family:Inter,system-ui,sans-serif}
-#komiFloatToggle{width:76px;height:76px;border:0;background:transparent;padding:0;cursor:pointer;filter:drop-shadow(0 7px 13px #0009);transition:transform .2s}
+#komiFloatToggle{width:86px;height:86px;border:0;background:transparent;padding:0;cursor:pointer;filter:drop-shadow(0 7px 13px #0009);transition:transform .2s}
 #komiFloatToggle:hover{transform:translateY(-4px) scale(1.04)}
 #komiFloatToggle img{width:100%;height:100%;object-fit:contain}
 #komiFloatPanel{position:absolute;right:0;bottom:86px;width:min(340px,calc(100vw - 28px));max-height:min(72vh,620px);overflow:auto;background:#171727;border:1px solid rgba(251,191,36,.35);border-radius:22px;box-shadow:0 18px 60px #000b;padding:16px;color:#f8fafc;opacity:0;visibility:hidden;transform:translateY(12px) scale(.97);transform-origin:bottom right;transition:.22s ease}
@@ -1688,8 +1688,17 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 .komi-float-head{display:flex;align-items:center;gap:11px;margin-bottom:14px}.komi-float-head img{width:58px;height:58px;object-fit:contain;background:#24243a;border-radius:16px}.komi-float-action{display:flex;align-items:center;gap:11px;width:100%;padding:12px 13px;margin-top:8px;border:1px solid #34344b;border-radius:14px;background:#202035;color:#f8fafc;text-align:left;font-weight:700;font-size:13px;cursor:pointer}.komi-float-action:hover{border-color:#fbbf24;background:#292941}.komi-float-action i{width:22px;text-align:center;color:#fbbf24;font-size:16px}.komi-float-close{margin-left:auto;background:#303047;color:#cbd5e1;border-radius:50%;width:30px;height:30px;font-size:18px}
 #komiFeedbackForm{display:none;margin-top:12px;padding:12px;border-radius:15px;background:#10101d;border:1px solid #34344b}#komiFeedbackForm.show{display:block}#komiFeedbackForm input,#komiFeedbackForm select,#komiFeedbackForm textarea,#komiContactSelect{width:100%;background:#24243a;border:1px solid #41415a;border-radius:10px;padding:10px;color:#f8fafc;font-size:13px;margin-top:7px}#komiFeedbackForm textarea{min-height:100px;resize:vertical}#komiFeedbackSend{width:100%;margin-top:9px;background:#16a34a;color:white;font-weight:800;padding:11px;border-radius:11px}
 #komiLoadingArt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px 12px 28px;text-align:center;min-height:220px}#komiLoadingArt img{width:min(190px,48vw);height:155px;object-fit:contain;filter:drop-shadow(0 8px 18px #0006)}#komiLoadingArt .komi-loading-ring{width:30px;height:30px;border:3px solid rgba(251,191,36,.22);border-top-color:#fbbf24;border-right-color:#fbbf24;border-radius:50%;animation:komiLoadSpin .8s linear infinite}@keyframes komiLoadSpin{to{transform:rotate(360deg)}}
-@media(max-width:480px){#komiFloatRoot{right:10px;bottom:calc(78px + env(safe-area-inset-bottom))}#komiFloatToggle{width:66px;height:66px}#komiFloatPanel{bottom:76px}}
+@media(max-width:480px){#komiFloatRoot{right:10px;bottom:calc(78px + env(safe-area-inset-bottom))}#komiFloatToggle{width:72px;height:72px}#komiFloatPanel{bottom:76px}}
 @media(prefers-reduced-motion:reduce){#komiFloatPanel,#komiFloatToggle{transition:none}#komiLoadingArt .komi-loading-ring{animation-duration:2s}}
+#komiLogoutConfirm{position:fixed;inset:0;z-index:100200;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(5,5,12,.76);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#komiLogoutConfirm.show{display:flex;animation:komiConfirmFade .18s ease-out}
+#komiLogoutCard{width:min(360px,100%);padding:22px;border:1px solid rgba(251,191,36,.35);border-radius:24px;background:linear-gradient(155deg,#24243a,#141421 72%);box-shadow:0 24px 80px #000b;text-align:center;color:#f8fafc;transform:translateY(8px);animation:komiConfirmPop .22s ease-out forwards}
+#komiLogoutCard .komi-confirm-icon{width:58px;height:58px;margin:0 auto 12px;display:grid;place-items:center;border-radius:19px;background:rgba(251,191,36,.13);color:#fbbf24;font-size:25px;border:1px solid rgba(251,191,36,.25)}
+#komiLogoutCard h3{font-size:19px;font-weight:900;margin:0 0 7px}#komiLogoutCard p{font-size:13px;line-height:1.55;color:#cbd5e1;margin:0}
+.komi-confirm-actions{display:flex;gap:9px;margin-top:20px}.komi-confirm-actions button{flex:1;padding:11px 12px;border-radius:12px;font-size:13px;font-weight:800;cursor:pointer}
+#komiLogoutCancel{background:#303047;color:#e2e8f0;border:1px solid #45455d}#komiLogoutProceed{background:linear-gradient(135deg,#fbbf24,#f97316);color:#241306;box-shadow:0 5px 16px #f59e0b33}
+@keyframes komiConfirmFade{from{opacity:0}to{opacity:1}}@keyframes komiConfirmPop{to{transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#komiLogoutConfirm.show,#komiLogoutCard{animation:none}}
 </style>
 
 </head><body class="min-h-screen">
@@ -5169,7 +5178,8 @@ async function signInWithGoogle() {
 }
 async function signInAsGuest() { try { await signInAnonymously(auth); showToast('Guest masuk'); } catch (e) { showToast('Gagal: ' + e.message); } }
 async function logout() {
-  if (!confirm('Yakin keluar dari akunmu?')) return false;
+  const approved = await (window.komiAskLogout ? window.komiAskLogout() : Promise.resolve(confirm('Yakin keluar dari akunmu?')));
+  if (!approved) return false;
   try { await pushDetachToken(); } catch (e) {}
   await signOut(auth);
   notifPrivateUnsubs.forEach(u => { try { u(); } catch(e){} });
@@ -5767,7 +5777,7 @@ async function renderV111NotificationsPage(container) {
 // ============================================================
 window.__komiSkeleton = function () {
   return `<div class="komi-skel" aria-busy="true">
-    <div id="komiLoadingArt"><img src="https://i.ibb.co.com/FL2KCH1M/0ae5b482-8d59-435a-8213-47533faa4697.png" alt="Komi sedang menunggu halaman dimuat"><div class="komi-loading-ring" aria-label="Memuat"></div><p style="font-size:12px;color:#a1a1aa;font-weight:700">Komi sedang menyiapkan halaman...</p></div>
+    <div id="komiLoadingArt"><img src="https://i.ibb.co.com/Kj2zPfFs/6d66ca26-b9f6-46f4-8ec2-62727a6f0daf.jpg" alt="Komi sedang menunggu halaman dimuat"><div class="komi-loading-ring" aria-label="Memuat"></div><p style="font-size:12px;color:#a1a1aa;font-weight:700">Komi sedang menyiapkan halaman...</p></div>
     <div class="skel-bar" style="height:22px;width:55%;margin:0 auto 14px"></div>
     <div class="skel-bar" style="height:110px;border-radius:16px;margin-bottom:16px"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px">
@@ -9994,11 +10004,38 @@ function initGlobalReleaseNotifications(){
 </script>
 <!-- ===== END MASCOT WELCOME POPUP ===== -->
 
+<!-- ===== CUSTOM LOGOUT CONFIRMATION ===== -->
+<div id="komiLogoutConfirm" role="dialog" aria-modal="true" aria-labelledby="komiLogoutTitle" aria-describedby="komiLogoutDesc">
+  <div id="komiLogoutCard">
+    <div class="komi-confirm-icon"><i class="fas fa-door-open"></i></div>
+    <h3 id="komiLogoutTitle">Keluar dari KomiNovel?</h3>
+    <p id="komiLogoutDesc">Yakin ingin keluar dari akunmu? Kamu bisa masuk kembali kapan saja.</p>
+    <div class="komi-confirm-actions">
+      <button type="button" id="komiLogoutCancel">Batal</button>
+      <button type="button" id="komiLogoutProceed">Ya, Keluar</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const modal=document.getElementById('komiLogoutConfirm');
+  if(!modal)return;
+  let settle=null;
+  const finish=value=>{modal.classList.remove('show');document.removeEventListener('keydown',onKey);const done=settle;settle=null;if(done)done(value);};
+  const onKey=e=>{if(e.key==='Escape')finish(false);};
+  window.komiAskLogout=()=>new Promise(resolve=>{settle=resolve;modal.classList.add('show');document.addEventListener('keydown',onKey);document.getElementById('komiLogoutCancel').focus();});
+  document.getElementById('komiLogoutCancel').addEventListener('click',()=>finish(false));
+  document.getElementById('komiLogoutProceed').addEventListener('click',()=>finish(true));
+  modal.addEventListener('click',e=>{if(e.target===modal)finish(false);});
+})();
+</script>
+<!-- ===== END CUSTOM LOGOUT CONFIRMATION ===== -->
+
 <!-- ===== FLOATING KOMI ASSISTANT ===== -->
 <div id="komiFloatRoot">
   <section id="komiFloatPanel" aria-label="Asisten KomiNovel" aria-hidden="true">
     <div class="komi-float-head">
-      <img src="https://i.ibb.co.com/sdWwftft/Maskot-Rubah-Komi-Novel-Ceria.png" alt="Komi">
+      <img src="https://i.ibb.co.com/yFrsGcW7/6dbfb97a-b043-4c31-9483-2fcc3e448826.jpg" alt="Komi">
       <div><b style="font-size:16px">Halo, aku Komi!</b><p style="font-size:11px;color:#a1a1aa;margin-top:3px">Asisten kecil KomiNovel 🦊</p></div>
       <button class="komi-float-close" id="komiFloatClose" aria-label="Tutup">×</button>
     </div>
@@ -10016,7 +10053,7 @@ function initGlobalReleaseNotifications(){
       <button id="komiFeedbackSend" type="submit"><i class="fab fa-whatsapp mr-1"></i> Lanjutkan ke WhatsApp</button>
     </form>
   </section>
-  <button id="komiFloatToggle" aria-label="Buka asisten Komi" aria-expanded="false"><img src="https://i.ibb.co.com/sdWwftft/Maskot-Rubah-Komi-Novel-Ceria.png" alt="Komi"></button>
+  <button id="komiFloatToggle" aria-label="Buka asisten Komi" aria-expanded="false"><img src="https://i.ibb.co.com/yFrsGcW7/6dbfb97a-b043-4c31-9483-2fcc3e448826.jpg" alt="Komi"></button>
 </div>
 <script id="komi-floating-script">
 (function(){
