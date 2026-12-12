@@ -1664,6 +1664,19 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 @media(max-width:640px){.kn-teaser{font-size:11.5px!important;-webkit-line-clamp:3;min-height:calc(1.5em*3)}}
 @media(min-width:1024px){.kn-teaser{font-size:12.5px!important}}
 </style>
+<style id="komikModeStyle">
+.komik-mode-switch{display:flex;gap:8px;justify-content:center;margin:0 0 12px;flex-wrap:wrap}
+.komik-mode-switch button{padding:8px 16px;border-radius:9999px;border:1px solid #fbbf24;background:transparent;color:#fbbf24;font-size:12px;font-weight:800;cursor:pointer}
+.komik-mode-switch button[aria-pressed="true"]{background:#fbbf24;color:#0f0f1a}
+.reader-images.mode-geser{display:flex!important;flex-direction:row!important;direction:rtl;align-items:stretch!important;gap:0!important;height:75vh;height:75dvh;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;background:#000}
+.reader-images.mode-geser::-webkit-scrollbar{display:none}
+.reader-images.mode-geser img{flex:0 0 100%;width:100%!important;height:100%!important;min-width:0;object-fit:contain;scroll-snap-align:start;scroll-snap-stop:always;border-radius:0!important;box-shadow:none!important}
+.komik-pager{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:10px;font-size:13px;font-weight:700}
+.komik-pager[hidden]{display:none}
+.komik-pager button{padding:8px 14px;border-radius:9999px;border:1px solid #fbbf24;background:transparent;color:#fbbf24;cursor:pointer}
+.komik-pager button:disabled{opacity:.35;cursor:default}
+.reader-fullscreen .reader-images.mode-geser{height:calc(100dvh - 190px)}
+</style>
 </head><body class="min-h-screen">
 
 <div id="app" class="max-w-7xl mx-auto p-3 md:p-4 pb-24">
@@ -1759,7 +1772,7 @@ const APP_VERSION_NOTES = [
   'v1.16 — Narasi TTS otomatis mendeteksi dialog, tanda baca, dan perkiraan emosi; mode baca novel lebih nyaman serta satu link bebas per chapter/episode.',
   'v1.15 — Pengajuan promosi wajib setelah publish, antrean review promosi admin, perbaikan prioritas modal di atas navbar bawah, dukungan link embed berbagai image hosting, dan upload gambar paralel. v1.15.1 — Autocomplete username saat mengundang kolaborator, sehingga akun yang cocok muncul ketika username diketik. v1.14 — Kolaborasi memakai undangan yang harus diterima, dashboard Kolaborasi Saya, peran Co-author/Editor, pilihan link dukungan Saweria/Trakteer/Ko-fi/PayPal/Lainnya, statistik klik dukungan, laporan komentar, blokir pengguna, notifikasi kreator, fitur bagikan, panduan penggunaan yang lebih lengkap, dan perbaikan tema terang/gelap.',
   'v1.13 — PENYEDERHANAAN: Chat Publik, Clan, Stiker, dan Pertemanan/DM dihapus agar KomiNovel fokus ke baca komik & novel, lebih ringan, lebih cepat dibuka, dan lebih aman. Link kini bersih tanpa tanda #, contoh: kominovel.vercel.app/reader/xxxx, dan nama situs di Google menjadi "KomiNovel".',
-  'v1.12 — NOTIFIKASI PUSH dan kustom: admin/owner dapat mengirim pengumuman langsung dari navbar Notifikasi; member dapat keluar dari clan sendiri; perbaikan pengiriman jawaban Minigame Gambar & Tebak.',
+  'v1.12 — NOTIFIKASI PUSH dan kustom: admin/owner dapat mengirim pengumuman langsung dari navbar Notifikasi; member dapat keluar dari clan sendiri.',
   'v1.12 — NOTIFIKASI PUSH: komik/novel baru, chapter/episode terbaru, berita, chat publik, chat clan, dan pesan pribadi otomatis dikirim ke semua user (web ditutup pun tetap masuk). Bisa diatur per jenis lewat ikon lonceng.',
   'v1.11 — Kategori sekarang bisa memilih lebih dari satu kategori, data foto profil + centang kreator dibuat realtime, notifikasi episode/chapter baru tampil satu per satu dan bisa langsung membuka karya, badge DM menunjukkan pesan yang belum dibaca, dan level user + level clan tidak lagi dibatasi maksimum.',
   'v1.10 — Centang verifikasi penulis/komikus (kuning/oranye) kini tampil di semua tempat (kartu karya, chat publik, chat clan, DM, daftar teman, member clan), banner beranda tanpa animasi transisi (tetap ganti otomatis, ringan untuk HP low-end), dan tema terang diperbaiki total (bubble chat, panel, teks, tombol).',
@@ -1840,17 +1853,6 @@ let reviewCurrentChapterId = null;
 let reviewMode = null;
 let reviewMobilePanelOpen = false;
 
-let mgUnsubRoom = null, mgUnsubPlayers = null, mgUnsubGuesses = null;
-let mgCanvas = null, mgCtx = null, mgDrawing = false;
-let mgCurrentRoom = null, mgMyRole = null;
-let mgTimerInterval = null, mgLastDrawTime = 0;
-let mgBrushColor = '#000000', mgBrushSize = 4;
-let mgTool = 'brush';
-let mgDrawingHistory = [], mgHistoryIndex = -1;
-let mgIsUndoRedo = false;
-let mgGuessSubmitting = false;
-let mgLastCanvasData = '';
-let mgCanvasSyncTimer = null;
 
 let webMaintenance = false;
 let maintenanceData = { enabled: false, reason: '', endTime: '', by: '', at: null };
@@ -2930,7 +2932,7 @@ window.toggleMaintenance = async function(enable) {
           <h4><i class="fas fa-exclamation-triangle"></i> PERINGATAN</h4>
           <ul>
             <li>Semua pengunjung TIDAK BISA mengakses website (kecuali halaman Berita)</li>
-            <li>Fitur baca komik/novel, minigame, dll akan DINONAKTIFKAN</li>
+            <li>Fitur baca komik/novel dll akan DINONAKTIFKAN</li>
             <li>Hanya Admin/Owner yang tetap bisa akses penuh</li>
             <li>Kamu bisa nyalakan kembali kapan saja dari panel ini</li>
           </ul>
@@ -5144,11 +5146,6 @@ async function logout() {
   if (v111NotifUnsub) { try { v111NotifUnsub(); } catch(e){} v111NotifUnsub = null; }
   if (usersCacheUnsub) { try { usersCacheUnsub(); } catch(e){} usersCacheUnsub = null; }
   if (birthdayCheckInterval) clearInterval(birthdayCheckInterval);
-  if (mgUnsubRoom) { try { mgUnsubRoom(); } catch(e){} mgUnsubRoom = null; }
-  if (mgUnsubPlayers) { try { mgUnsubPlayers(); } catch(e){} mgUnsubPlayers = null; }
-  if (mgUnsubGuesses) { try { mgUnsubGuesses(); } catch(e){} mgUnsubGuesses = null; }
-  if (mgTimerInterval) { clearInterval(mgTimerInterval); mgTimerInterval = null; }
-  if (mgCanvasSyncTimer) { clearInterval(mgCanvasSyncTimer); mgCanvasSyncTimer = null; }
   showToast('Keluar');
 }
 
@@ -5797,12 +5794,6 @@ async function renderPage() {
   if (worksUnsub) { try { worksUnsub(); } catch(e){} worksUnsub = null; }
   if (homeBannerTimer) { clearInterval(homeBannerTimer); homeBannerTimer = null; }
   cleanupHomeAuthorListeners();
-  if (mgUnsubRoom) { try { mgUnsubRoom(); } catch(e){} mgUnsubRoom = null; }
-  if (mgUnsubPlayers) { try { mgUnsubPlayers(); } catch(e){} mgUnsubPlayers = null; }
-  if (mgUnsubGuesses) { try { mgUnsubGuesses(); } catch(e){} mgUnsubGuesses = null; }
-  if (mgTimerInterval) { clearInterval(mgTimerInterval); mgTimerInterval = null; }
-  if (mgCanvasSyncTimer) { clearInterval(mgCanvasSyncTimer); mgCanvasSyncTimer = null; }
-  mgCurrentRoom = null; mgMyRole = null;
   homeIsFirstRender = true;
 
   const hash = getHash();
@@ -5856,7 +5847,7 @@ async function renderPage() {
   if (base === 'berita') markNotifSeen('berita', Date.now());
 
   updateActiveNav();
-  if (isBanned(userProfile) && (hash === 'muan' || hash === 'minigame' || hash.startsWith('creator'))) { renderBanScreen(main); return; }
+  if (isBanned(userProfile) && (hash === 'muan' || hash.startsWith('creator'))) { renderBanScreen(main); return; }
   if (hash === 'muan') {
     if (!isAdminUser(userProfile)) { renderAdminLogin(main); return; }
     await renderAdminLegalNotice(main);
@@ -5899,7 +5890,6 @@ async function renderPage() {
   else if (hash === 'leaderboard') await renderLeaderboard(main);
   else if (hash === 'followers') await renderTopFollowers(main);
   else if (hash === 'bookmark') await renderBookmarkPage(main);
-  else if (hash === 'minigame') await renderMinigame(main);
   else if (hash === 'jadi-kreator') await renderJadiKreator(main);
   else if (hash === 'panduan') await renderPanduan(main);
   else if (hash === 'kritik') await renderKritikSaran(main);
@@ -6097,7 +6087,7 @@ async function renderPanduan(container) {
     <h3><i class="fas fa-code-branch"></i> 1. Versi Website</h3>
     <p>KomiNovel saat ini versi <b>v1.13</b>. Update terbaru:</p>
     <ul>
-      <li>🧹 <b>PENYEDERHANAAN FITUR</b> — Chat Publik, Clan, Stiker, dan Pertemanan/DM sudah dihapus supaya KomiNovel fokus ke membaca komik &amp; novel, lebih ringan, dan lebih mudah dijaga keamanannya. Karya, bookmark, komentar, follow, level, minigame, dan notifikasi tetap ada seperti biasa.</li>
+      <li>🧹 <b>PENYEDERHANAAN FITUR</b> — Chat Publik, Clan, Stiker, dan Pertemanan/DM sudah dihapus supaya KomiNovel fokus ke membaca komik &amp; novel, lebih ringan, dan lebih mudah dijaga keamanannya. Karya, bookmark, komentar, follow, level, dan notifikasi tetap ada seperti biasa.</li>
       <li>🔗 <b>LINK LEBIH BERSIH</b> — Alamat halaman sekarang tanpa tanda #, contoh <b>kominovel.vercel.app/reader/xxxx</b>. Link lama dengan # tetap bisa dibuka.</li>
       <li>🔔 <b>NOTIFIKASI PUSH</b> — Komik/novel baru, chapter/episode terbaru, dan berita langsung masuk ke HP/PC kamu, bahkan saat web ditutup. Aktifkan lewat ikon lonceng.</li>
       <li>✅ <b>CENTANG PENULIS/KOMIKUS</b> — Centang kuning (novelis) &amp; oranye (komikus) tampil konsisten di kartu karya dan profil.</li>
@@ -7505,6 +7495,71 @@ async function renderReleaseSchedule(container) {
   } catch(e){console.error(e);list.innerHTML='<p class="text-red-400">Jadwal belum dapat dimuat.</p>';}
 }
 
+// ===== MODE BACA KOMIK: Scroll (webtoon) / Manga (geser kanan ke kiri) =====
+let _komikKeyHandler = null;
+function setupKomikMode(pageKey) {
+  if (_komikKeyHandler) { document.removeEventListener('keydown', _komikKeyHandler); _komikKeyHandler = null; }
+  const box = document.querySelector('#readerContent .reader-images');
+  const pager = document.querySelector('#readerContent .komik-pager');
+  if (!box || !pager) return;
+  const pages = [...box.querySelectorAll('img')];
+  if (!pages.length) return;
+  const MODE_KEY = 'kominovel_komik_mode', PAGE_KEY = 'kominovel_manga_page_v1';
+  const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+  const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  let saved = {}; try { saved = JSON.parse(read(PAGE_KEY, '{}')) || {}; } catch (e) {}
+  let page = Math.min(pages.length - 1, Math.max(0, Number(saved[pageKey]) || 0));
+  const isManga = () => box.classList.contains('mode-geser');
+  const update = () => {
+    pager.querySelector('.komik-page-count').textContent = (page + 1) + ' / ' + pages.length;
+    pager.querySelector('[data-page="prev"]').disabled = page === 0;
+    pager.querySelector('[data-page="next"]').disabled = page === pages.length - 1;
+    [page - 1, page, page + 1].forEach(i => { if (pages[i]) pages[i].loading = 'eager'; });
+  };
+  const goTo = (i, smooth = true) => {
+    page = Math.min(pages.length - 1, Math.max(0, i));
+    box.scrollTo({ left: -page * box.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+    update();
+  };
+  const apply = (mode) => {
+    const manga = mode === 'geser';
+    box.classList.toggle('mode-geser', manga);
+    pager.hidden = !manga;
+    document.querySelectorAll('[data-komik-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.komikMode === mode)));
+    const auto = document.getElementById('autoScrollBtn');
+    if (auto) { if (manga && _knAutoScrollActive) window.toggleReaderAutoScroll(); auto.style.display = manga ? 'none' : ''; }
+    if (manga) requestAnimationFrame(() => goTo(page, false));
+  };
+  document.querySelectorAll('[data-komik-mode]').forEach(b => b.addEventListener('click', () => { write(MODE_KEY, b.dataset.komikMode); apply(b.dataset.komikMode); }));
+  pager.querySelector('[data-page="next"]').addEventListener('click', () => goTo(page + 1));
+  pager.querySelector('[data-page="prev"]').addEventListener('click', () => goTo(page - 1));
+  let timer = null;
+  box.addEventListener('scroll', () => {
+    if (!isManga()) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!box.clientWidth) return;
+      page = Math.min(pages.length - 1, Math.round(Math.abs(box.scrollLeft) / box.clientWidth));
+      saved[pageKey] = page; write(PAGE_KEY, JSON.stringify(saved)); update();
+    }, 120);
+  }, { passive: true });
+  // Ketuk kiri = lanjut, kanan = balik, tengah = perbesar.
+  box.addEventListener('click', (e) => {
+    if (!isManga()) return;
+    const r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+    if (x < 0.33) { e.stopPropagation(); goTo(page + 1); }
+    else if (x > 0.67) { e.stopPropagation(); goTo(page - 1); }
+  }, true);
+  _komikKeyHandler = (e) => {
+    if (!box.isConnected || !isManga() || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.getElementById('imgFsOverlay')) return;
+    if (e.key === 'ArrowLeft') goTo(page + 1);
+    else if (e.key === 'ArrowRight') goTo(page - 1);
+  };
+  document.addEventListener('keydown', _komikKeyHandler);
+  update();
+  apply(read(MODE_KEY, 'scroll') === 'geser' ? 'geser' : 'scroll');
+}
+
 async function renderReader(container, novelId, chapterId = null) {
   try { window.speechSynthesis?.cancel(); } catch(e) {}
   if (!novelId) { container.innerHTML = '<p>Karya tidak ditemukan</p>'; return; }
@@ -7711,7 +7766,7 @@ async function renderReader(container, novelId, chapterId = null) {
                   <button type="button" id="readerNoteToggle"><i class="fas fa-sticky-note"></i> Catatan pribadi</button>
                   <div id="readerNotePanel" hidden><textarea id="readerNoteInput" rows="3" placeholder="Tulis catatanmu untuk chapter ini..."></textarea><div class="novel-note-footer"><span>Catatan tersimpan di perangkat ini</span><button type="button" id="readerNoteSave">Simpan catatan</button></div></div>
                 </div>`;
-              })() : `<div class="reader-images grid grid-cols-1 gap-4">${(currentChapter.images || []).map(img => `<img src="${safeImageAttr(img, false)}" class="w-full rounded-lg hover:shadow-2xl transition cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(img))}','${escAttr(currentChapter.title || chapterLabel + ' ' + currentChapter.number)}')">`).join('')}</div>`}
+              })() : `<div class="komik-mode-switch"><button type="button" data-komik-mode="scroll"><i class="fas fa-arrows-alt-v mr-1"></i>Mode Scroll</button><button type="button" data-komik-mode="geser"><i class="fas fa-book-open mr-1"></i>Mode Manga</button></div><div class="reader-images grid grid-cols-1 gap-4">${(currentChapter.images || []).map(img => `<img src="${safeImageAttr(img, false)}" class="w-full rounded-lg hover:shadow-2xl transition cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(img))}','${escAttr(currentChapter.title || chapterLabel + ' ' + currentChapter.number)}')">`).join('')}</div><div class="komik-pager" hidden><button type="button" data-page="next">‹ Lanjut</button><span class="komik-page-count"></span><button type="button" data-page="prev">Balik ›</button></div>`}
             ` : '<p class="text-slate-400">Pilih chapter.</p>'}
           </div>
           ${currentChapter ? (() => {
@@ -7740,6 +7795,8 @@ async function renderReader(container, novelId, chapterId = null) {
       </div>
       ${isKomik && currentChapter && currentChapter.images && currentChapter.images.length > 0 ? `<button id="autoScrollBtn" class="fullscreen-btn" style="bottom:162px;background:#2563eb;color:white" onclick="toggleReaderAutoScroll()" title="Auto scroll"><i class="fas fa-play"></i></button><button id="fullscreenBtn" class="fullscreen-btn" onclick="toggleFullscreenReader()"><i class="fas fa-expand"></i></button>` : ''}
     </div>`;
+
+  if (isKomik && currentChapter) setupKomikMode(novelId + '/' + currentChapter.id);
 
   // Kontrol kenyamanan membaca novel; preferensi dan catatan tersimpan lokal per pengguna/perangkat.
   if (!isKomik && currentChapter) {
@@ -9670,886 +9727,6 @@ async function renderAdminPanel(container) {
   document.getElementById('adminTabSettings').onclick = loadSet;
   loadUsers();
 }
-
-// ============================================================
-// ===== MINIGAME =============================================
-// ============================================================
-async function renderMinigame(container) {
-  if (!currentUser || !userProfile) {
-    container.innerHTML = `<div class="card-bg rounded-2xl p-8 text-center card-anim max-w-md mx-auto">
-      <i class="fas fa-gamepad text-5xl text-purple-400 mb-4 badge-float"></i>
-      <h2 class="text-2xl font-black text-purple-400 mb-2">Minigame Gambar & Tebak</h2>
-      <p class="text-slate-400 mb-6">Login dulu untuk bermain!</p>
-      <button onclick="document.getElementById('navAuthMobile').click()" class="bg-purple-500 text-white font-bold px-8 py-3 rounded-full hover:scale-105 transition">Masuk</button>
-    </div>`;
-    return;
-  }
-
-  const roomSnap = await getDocs(query(collection(db, 'mg_rooms'), where('players', 'array-contains', currentUser.uid), where('status', 'in', ['waiting','playing'])));
-  let activeRoom = null;
-  roomSnap.forEach(d => { activeRoom = { id: d.id, ...d.data() }; });
-
-  if (activeRoom) {
-    await renderMgRoom(container, activeRoom.id);
-    return;
-  }
-
-  container.innerHTML = `
-    <div class="max-w-3xl mx-auto card-anim">
-      <div class="card-bg rounded-2xl p-6 md:p-8 mb-6 text-center">
-        <div class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center mb-4 badge-float">
-          <i class="fas fa-gamepad text-white text-3xl"></i>
-        </div>
-        <h2 class="text-2xl md:text-3xl font-black text-purple-400">Minigame: Gambar & Tebak</h2>
-        <p class="text-slate-400 mt-2">1 orang menggambar, yang lain menebak! Bisa main berdua atau berlima.</p>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        <div class="card-bg rounded-2xl p-6 hover-lift cursor-pointer card-anim" onclick="document.getElementById('mgCreateSection').classList.remove('hidden');document.getElementById('mgJoinSection').classList.add('hidden')">
-          <div class="text-center">
-            <div class="w-16 h-16 mx-auto rounded-2xl bg-purple-500/20 flex items-center justify-center mb-3">
-              <i class="fas fa-plus-circle text-purple-400 text-3xl"></i>
-            </div>
-            <h3 class="font-bold text-lg">Buat Room Baru</h3>
-            <p class="text-xs text-slate-400 mt-1">Jadi host, pilih mode main, dan bagikan kode room</p>
-          </div>
-        </div>
-        <div class="card-bg rounded-2xl p-6 hover-lift cursor-pointer card-anim" onclick="document.getElementById('mgJoinSection').classList.remove('hidden');document.getElementById('mgCreateSection').classList.add('hidden')">
-          <div class="text-center">
-            <div class="w-16 h-16 mx-auto rounded-2xl bg-green-500/20 flex items-center justify-center mb-3">
-              <i class="fas fa-sign-in-alt text-green-400 text-3xl"></i>
-            </div>
-            <h3 class="font-bold text-lg">Gabung Room</h3>
-            <p class="text-xs text-slate-400 mt-1">Masukkan kode room untuk bergabung</p>
-          </div>
-        </div>
-      </div>
-
-      <div id="mgCreateSection" class="hidden card-bg rounded-2xl p-6 card-anim mb-6">
-        <h3 class="font-bold text-lg mb-4 text-purple-400"><i class="fas fa-plus-circle mr-2"></i>Buat Room Baru</h3>
-        <label class="block text-sm font-semibold mb-3">Pilih Mode Main:</label>
-        <div class="grid grid-cols-2 gap-4 mb-6">
-          <div class="mg-mode-card" id="mgMode2" onclick="window.mgSelectMode(2)">
-            <div class="text-4xl mb-2">👥</div>
-            <div class="font-black text-lg">Main Berdua</div>
-            <div class="text-xs text-slate-400 mt-1">2 pemain: 1 penggambar, 1 penebak</div>
-          </div>
-          <div class="mg-mode-card" id="mgMode5" onclick="window.mgSelectMode(5)">
-            <div class="text-4xl mb-2">👨‍👩‍👧‍👦</div>
-            <div class="font-black text-lg">Main Berlima</div>
-            <div class="text-xs text-slate-400 mt-1">5 pemain: 1 penggambar, 4 penebak</div>
-          </div>
-        </div>
-        <button id="mgCreateBtn" class="w-full bg-purple-500 text-white font-bold py-3 rounded-full hover:scale-105 transition btn-glow">Buat Room</button>
-      </div>
-
-      <div id="mgJoinSection" class="hidden card-bg rounded-2xl p-6 card-anim">
-        <h3 class="font-bold text-lg mb-4 text-green-400"><i class="fas fa-sign-in-alt mr-2"></i>Gabung Room</h3>
-        <label class="block text-sm font-semibold mb-2">Masukkan Kode Room:</label>
-        <input id="mgJoinCode" type="text" maxlength="6" placeholder="Contoh: AB12CD" class="w-full bg-slate-800 border-2 border-slate-700 rounded-xl px-4 py-4 mb-4 focus:border-green-500 transition uppercase" oninput="this.value=this.value.toUpperCase()">
-        <button id="mgJoinBtn" class="w-full bg-green-600 text-white font-bold py-3 rounded-full hover:scale-105 transition btn-glow">Gabung Room</button>
-      </div>
-
-      <div class="card-bg rounded-2xl p-6 card-anim mt-6">
-        <h3 class="font-bold mb-3 text-amber-400"><i class="fas fa-info-circle mr-2"></i>Cara Main</h3>
-        <ol class="text-sm text-slate-300 space-y-2 list-decimal list-inside">
-          <li>Buat room baru atau gabung dengan kode room</li>
-          <li>Host memilih mode: <b>Main Berdua</b> (2 pemain) atau <b>Main Berlima</b> (5 pemain)</li>
-          <li>Sistem akan memilih 1 orang sebagai <b>penggambar</b> secara acak</li>
-          <li>Penggambar menggambar bebas apa saja selama <b>20 menit</b></li>
-          <li>Pemain lain menebak selama <b>20 menit</b></li>
-          <li>Penggambar bisa memberikan respon: "Kurang tepat", "Benar", atau "Salah"</li>
-          <li>Poin diberikan untuk jawaban benar dan penggambar yang gambarnya berhasil ditebak</li>
-        </ol>
-      </div>
-    </div>`;
-
-  window.mgSelectedMode = 0;
-  window.mgSelectMode = (mode) => {
-    window.mgSelectedMode = mode;
-    document.querySelectorAll('.mg-mode-card').forEach(c => c.classList.remove('selected'));
-    document.getElementById(mode === 2 ? 'mgMode2' : 'mgMode5').classList.add('selected');
-  };
-
-  document.getElementById('mgCreateBtn').onclick = async () => {
-    if (!window.mgSelectedMode) { showToast('Pilih mode main dulu!'); return; }
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    try {
-      const roomRef = await addDoc(collection(db, 'mg_rooms'), {
-        code: code,
-        hostId: currentUser.uid,
-        hostName: userProfile.username || 'Host',
-        mode: window.mgSelectedMode,
-        maxPlayers: window.mgSelectedMode,
-        players: [currentUser.uid],
-        playerNames: { [currentUser.uid]: userProfile.username || 'Host' },
-        playerPhotos: { [currentUser.uid]: userProfile.photoURL || '' },
-        status: 'waiting',
-        drawerId: null,
-        drawerName: null,
-        word: '',
-        currentRound: 0,
-        scores: { [currentUser.uid]: 0 },
-        canvasData: '',
-        drawingHistory: [],
-        startTime: null,
-        endTime: null,
-        guessLog: [],
-        roundStatus: 'waiting',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
-      await updateDoc(doc(db, 'users', currentUser.uid), { mgRoomId: roomRef.id });
-      showToast(`Room dibuat! Kode: ${code}`);
-      navTo('minigame');
-      renderPage();
-    } catch (e) { showToast('Gagal buat room: ' + e.message); }
-  };
-
-  document.getElementById('mgJoinBtn').onclick = async () => {
-    const code = document.getElementById('mgJoinCode').value.trim().toUpperCase();
-    if (!code || code.length !== 6) { showToast('Kode room harus 6 karakter'); return; }
-    try {
-      const snap = await getDocs(query(collection(db, 'mg_rooms'), where('code', '==', code), where('status', '==', 'waiting')));
-      if (snap.empty) { showToast('Room tidak ditemukan atau sudah mulai'); return; }
-      const room = { id: snap.docs[0].id, ...snap.docs[0].data() };
-      if (room.players.length >= room.maxPlayers) { showToast('Room sudah penuh!'); return; }
-      if (room.players.includes(currentUser.uid)) { showToast('Kamu sudah di room ini'); return; }
-      await updateDoc(doc(db, 'mg_rooms', room.id), {
-        players: [...room.players, currentUser.uid],
-        playerNames: { ...room.playerNames, [currentUser.uid]: userProfile.username || 'Player' },
-        playerPhotos: { ...room.playerPhotos, [currentUser.uid]: userProfile.photoURL || '' },
-        scores: { ...room.scores, [currentUser.uid]: 0 },
-        updatedAt: serverTimestamp()
-      });
-      await updateDoc(doc(db, 'users', currentUser.uid), { mgRoomId: room.id });
-      showToast('Berhasil gabung!');
-      navTo('minigame');
-      renderPage();
-    } catch (e) { showToast('Gagal gabung: ' + e.message); }
-  };
-}
-
-async function renderMgRoom(container, roomId) {
-  const roomSnap = await getDoc(doc(db, 'mg_rooms', roomId));
-  if (!roomSnap.exists()) { showToast('Room tidak ditemukan'); navTo('minigame'); return; }
-  const room = { id: roomSnap.id, ...roomSnap.data() };
-  mgCurrentRoom = room;
-
-  if (mgUnsubRoom) { try { mgUnsubRoom(); } catch(e){} mgUnsubRoom = null; }
-  if (mgUnsubGuesses) { try { mgUnsubGuesses(); } catch(e){} mgUnsubGuesses = null; }
-
-  mgUnsubRoom = onSnapshot(doc(db, 'mg_rooms', roomId), (snap) => {
-    if (!snap.exists()) { navTo('minigame'); return; }
-    const r = { id: snap.id, ...snap.data() };
-    mgCurrentRoom = r;
-    if (!r.players.includes(currentUser.uid)) {
-      if (mgUnsubRoom) { mgUnsubRoom(); mgUnsubRoom = null; }
-      showToast('Kamu telah keluar dari room');
-      navTo('minigame');
-      return;
-    }
-    if (r.status === 'waiting') renderMgWaiting(r);
-    else if (r.status === 'playing') renderMgPlaying(r);
-    else if (r.status === 'finished') renderMgFinished(r);
-  });
-
-  if (room.status === 'waiting') renderMgWaiting(room);
-  else if (room.status === 'playing') renderMgPlaying(room);
-  else renderMgFinished(room);
-}
-
-function renderMgWaiting(room) {
-  const container = document.getElementById('mainContent');
-  if (!container) return;
-  const isHost = room.hostId === currentUser.uid;
-  const players = room.players || [];
-  const maxP = room.maxPlayers || 2;
-  const canStart = players.length >= 2;
-
-  container.innerHTML = `
-    <div class="max-w-2xl mx-auto card-anim">
-      <div class="card-bg rounded-2xl p-6 mb-4">
-        <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
-          <div>
-            <h2 class="text-xl font-bold text-purple-400"><i class="fas fa-gamepad mr-2"></i>Room Menunggu</h2>
-            <p class="text-xs text-slate-400 mt-1">Mode: Main ${room.mode === 2 ? 'Berdua' : 'Berlima'} • ${players.length}/${maxP} pemain</p>
-          </div>
-          <button onclick="window.mgLeaveRoom('${room.id}')" class="bg-red-900/50 text-red-300 font-bold py-2 px-4 rounded-full text-xs hover:bg-red-800 transition"><i class="fas fa-sign-out-alt mr-1"></i>Keluar</button>
-        </div>
-
-        <div class="bg-slate-900/60 rounded-2xl p-6 text-center mb-6 border-2 border-purple-500/30">
-          <p class="text-xs text-slate-400 mb-2">Bagikan kode ini ke temanmu:</p>
-          <div class="text-4xl font-black text-purple-400 tracking-widest font-mono mb-2">${room.code}</div>
-          <button onclick="navigator.clipboard.writeText('${room.code}');showToast('Kode disalin!')" class="mt-3 bg-purple-500 text-white text-xs font-bold px-4 py-2 rounded-full hover:scale-105 transition"><i class="fas fa-copy mr-1"></i>Salin Kode</button>
-        </div>
-
-        <h3 class="font-bold mb-3 text-amber-400"><i class="fas fa-users mr-2"></i>Pemain (${players.length}/${maxP})</h3>
-        <div class="grid grid-cols-2 gap-3 mb-6">
-          ${players.map((pid) => {
-            const pName = room.playerNames?.[pid] || 'Player';
-            const pPhoto = room.playerPhotos?.[pid] || '';
-            const isMe = pid === currentUser.uid;
-            const isRHost = pid === room.hostId;
-            return `<div class="flex items-center gap-2 bg-slate-800/60 border border-slate-700 rounded-xl px-3 py-3 ${isMe ? 'border-amber-500' : ''} ${isRHost ? 'border-yellow-500' : ''} justify-center">
-              <img src="${safeImageAttr(pPhoto || 'https://ui-avatars.com/api/?name='+encodeURIComponent(pName), false)}" class="w-8 h-8 rounded-full border border-slate-600">
-              <span class="truncate max-w-[80px] text-xs">${pName}${isRHost ? ' 👑' : ''}</span>
-              ${isMe ? '<span class="text-[10px] text-amber-400">(Kamu)</span>' : ''}
-            </div>`;
-          }).join('')}
-          ${Array.from({ length: maxP - players.length }).map(() => `
-            <div class="flex items-center gap-2 bg-slate-800/30 border border-slate-700 border-dashed rounded-xl px-3 py-3 justify-center opacity-40">
-              <i class="fas fa-user text-slate-600"></i>
-              <span class="text-slate-500 text-xs">Menunggu...</span>
-            </div>
-          `).join('')}
-        </div>
-
-        ${isHost ? `
-          <button id="mgStartBtn" class="w-full bg-green-600 text-white font-bold py-3 rounded-full hover:scale-105 transition btn-glow ${canStart ? '' : 'opacity-50 cursor-not-allowed'}" ${canStart ? '' : 'disabled'}>
-            <i class="fas fa-play mr-2"></i>${canStart ? 'Mulai Permainan!' : `Butuh ${maxP - players.length} pemain lagi`}
-          </button>
-        ` : `
-          <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-center">
-            <i class="fas fa-hourglass-half text-amber-400 text-2xl mb-2"></i>
-            <p class="text-sm text-amber-200">Menunggu host memulai permainan...</p>
-          </div>
-        `}
-      </div>
-    </div>`;
-
-  if (isHost) {
-    const startBtn = document.getElementById('mgStartBtn');
-    if (startBtn && canStart) {
-      startBtn.onclick = async () => {
-        try {
-          const drawerId = players[Math.floor(Math.random() * players.length)];
-          const drawerName = room.playerNames[drawerId] || 'Player';
-          const word = MG_WORD_LIST[Math.floor(Math.random() * MG_WORD_LIST.length)];
-          const scores = {};
-          players.forEach(p => scores[p] = 0);
-          await updateDoc(doc(db, 'mg_rooms', room.id), {
-            status: 'playing',
-            drawerId: drawerId,
-            drawerName: drawerName,
-            word: word,
-            currentRound: 1,
-            scores: scores,
-            canvasData: '',
-            drawingHistory: [],
-            guessLog: [{ type: 'system', text: `Permainan dimulai! ${drawerName} adalah penggambar.`, at: Date.now() }],
-            startTime: Date.now(),
-            endTime: Date.now() + (MG_DRAW_TIME * 1000),
-            roundStatus: 'drawing',
-            updatedAt: serverTimestamp()
-          });
-          showToast('Permainan dimulai!');
-        } catch (e) { showToast('Gagal mulai: ' + e.message); }
-      };
-    }
-  }
-}
-
-function renderMgPlaying(room) {
-  const container = document.getElementById('mainContent');
-  if (!container) return;
-  const isDrawer = room.drawerId === currentUser.uid;
-  mgMyRole = isDrawer ? 'drawer' : 'guesser';
-  const players = room.players || [];
-  const scores = room.scores || {};
-  const now = Date.now();
-  const timeLeft = Math.max(0, Math.floor((room.endTime - now) / 1000));
-  const mins = Math.floor(timeLeft / 60);
-  const secs = timeLeft % 60;
-  const isWarning = timeLeft <= 120;
-  const gameArea = document.getElementById('mgGameArea');
-  const needFullRender = !gameArea || gameArea.dataset.role !== mgMyRole || gameArea.dataset.roomid !== room.id;
-
-  if (needFullRender) {
-    container.innerHTML = `
-      <div id="mgGameArea" data-role="${mgMyRole}" data-roomid="${room.id}" class="max-w-4xl mx-auto card-anim">
-        <div class="card-bg rounded-2xl p-4 mb-4">
-          <div class="flex justify-between items-center flex-wrap gap-2">
-            <div class="flex items-center gap-2">
-              <button onclick="window.mgConfirmLeave('${room.id}')" class="bg-red-900/50 text-red-300 font-bold py-1.5 px-3 rounded-full text-xs hover:bg-red-800 transition"><i class="fas fa-sign-out-alt"></i> Keluar</button>
-              <span class="text-xs text-slate-400">Room: <b class="text-purple-400 font-mono">${room.code}</b></span>
-              <span class="text-xs text-slate-400">• Ronde ${room.currentRound || 1}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-slate-400">Penggambar:</span>
-              <span class="bg-slate-800 border border-slate-700 rounded-full px-2 py-1 text-xs"><i class="fas fa-paint-brush text-green-400"></i> ${room.drawerName}</span>
-            </div>
-            <div id="mgTimerDisplay" class="font-mono font-black text-lg ${isWarning ? 'text-red-400 animate-pulse' : 'text-amber-400'}">${mins}:${String(secs).padStart(2,'0')}</div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div class="lg:col-span-2">
-            <div class="bg-white rounded-xl overflow-hidden mb-3 border-4 border-slate-700">
-              <canvas id="mgCanvas" width="800" height="600" style="width:100%;display:block;touch-action:none;cursor:crosshair"></canvas>
-            </div>
-            ${isDrawer ? `
-            <div class="card-bg rounded-2xl p-3 mb-3">
-              <div class="flex flex-wrap items-center gap-2 mb-2">
-                <span class="text-xs font-bold text-amber-400 mr-1">Alat:</span>
-                <button class="mg-tool-btn active bg-amber-500 text-black w-8 h-8 rounded-full font-bold" data-tool="brush" title="Kuas"><i class="fas fa-paint-brush text-xs"></i></button>
-                <button class="mg-tool-btn bg-slate-700 text-slate-300 w-8 h-8 rounded-full" data-tool="eraser" title="Penghapus"><i class="fas fa-eraser text-xs"></i></button>
-                <button class="mg-tool-btn bg-slate-700 text-slate-300 w-8 h-8 rounded-full" data-tool="line" title="Garis"><i class="fas fa-minus text-xs"></i></button>
-                <button class="mg-tool-btn bg-slate-700 text-slate-300 w-8 h-8 rounded-full" data-tool="rect" title="Kotak"><i class="fas fa-square text-xs"></i></button>
-                <button class="mg-tool-btn bg-slate-700 text-slate-300 w-8 h-8 rounded-full" data-tool="circle" title="Lingkaran"><i class="fas fa-circle text-xs"></i></button>
-                <button class="mg-tool-btn bg-slate-700 text-slate-300 w-8 h-8 rounded-full" data-tool="fill" title="Isi Warna"><i class="fas fa-fill-drip text-xs"></i></button>
-                <span class="text-xs font-bold text-amber-400 ml-2 mr-1">Warna:</span>
-                <div id="mgColors" class="flex gap-1 flex-wrap"></div>
-                <span class="text-xs font-bold text-amber-400 ml-2 mr-1">Ukuran:</span>
-                <input type="range" id="mgBrushSize" min="1" max="30" value="4" class="w-20 accent-amber-500">
-                <span id="mgBrushSizeLabel" class="text-xs text-slate-400">4px</span>
-                <button id="mgUndoBtn" class="bg-slate-700 text-slate-300 w-8 h-8 rounded-full ml-auto" title="Undo"><i class="fas fa-undo text-xs"></i></button>
-                <button id="mgClearBtn" class="bg-red-700 text-white w-8 h-8 rounded-full" title="Hapus semua"><i class="fas fa-trash text-xs"></i></button>
-              </div>
-              <p class="text-xs text-slate-500"><i class="fas fa-info-circle mr-1"></i>Gambar bebas apa saja! Lawanmu akan menebak. Beri respon "Benar", "Kurang tepat", atau "Salah".</p>
-            </div>` : ''}
-          </div>
-
-          <div class="space-y-4">
-            <div class="card-bg rounded-2xl p-4">
-              <h3 class="font-bold text-sm text-amber-400 mb-3"><i class="fas fa-users mr-1"></i>Pemain & Skor</h3>
-              <div class="space-y-2" id="mgScoreList">
-                ${players.map(pid => {
-                  const pName = room.playerNames?.[pid] || 'Player';
-                  const pPhoto = room.playerPhotos?.[pid] || '';
-                  const sc = scores[pid] || 0;
-                  const isDrawerP = pid === room.drawerId;
-                  return `<div class="flex items-center gap-2 ${isDrawerP ? 'bg-green-900/30 border-green-600/40' : (pid === currentUser.uid ? 'bg-amber-900/30 border-amber-600/40' : 'bg-slate-800/60 border-slate-700')} border rounded-xl px-2 py-1.5 justify-between">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <img src="${safeImageAttr(pPhoto || 'https://ui-avatars.com/api/?name='+encodeURIComponent(pName), false)}" class="w-6 h-6 rounded-full">
-                      <span class="truncate text-xs">${pName}${pid === currentUser.uid ? ' (Kamu)' : ''}</span>
-                    </div>
-                    <div class="flex items-center gap-1">
-                      ${isDrawerP ? '<i class="fas fa-paint-brush text-green-400 text-xs"></i>' : ''}
-                      <span class="text-amber-400 font-bold text-xs">${sc}</span>
-                    </div>
-                  </div>`;
-                }).join('')}
-              </div>
-            </div>
-
-            <div class="card-bg rounded-2xl p-4">
-              <h3 class="font-bold text-sm text-amber-400 mb-2"><i class="fas fa-comments mr-1"></i>Log Tebakan</h3>
-              <div id="mgGuessLog" class="bg-slate-900/60 rounded-lg p-2 font-mono text-xs max-h-40 overflow-y-auto"></div>
-            </div>
-
-            ${!isDrawer ? `
-            <div class="card-bg rounded-2xl p-4">
-              <h3 class="font-bold text-sm text-amber-400 mb-2"><i class="fas fa-lightbulb mr-1"></i>Tebak Jawaban</h3>
-              <p class="text-xs text-slate-400 mb-2">Petunjuk: ${room.word ? room.word.length + ' huruf' : '...'}</p>
-              <div class="flex gap-2">
-                <input id="mgGuessInput" type="text" placeholder="Ketik tebakanmu..." class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:border-green-500 transition" ${room.roundStatus !== 'drawing' ? 'disabled' : ''}>
-                <button id="mgGuessBtn" class="bg-green-600 text-white px-4 py-2 rounded-xl font-bold text-sm hover:scale-105 transition" ${room.roundStatus !== 'drawing' ? 'disabled' : ''}><i class="fas fa-paper-plane"></i></button>
-              </div>
-            </div>
-            ` : `
-            <div class="card-bg rounded-2xl p-4">
-              <h3 class="font-bold text-sm text-amber-400 mb-2"><i class="fas fa-check-circle mr-1"></i>Beri Respon</h3>
-              <p class="text-xs text-slate-400 mb-2">Jawaban: <b class="text-green-400">${room.word}</b></p>
-              <div class="grid grid-cols-3 gap-2">
-                <button onclick="window.mgDrawerRespond('${room.id}','benar')" class="bg-green-600 text-white py-2 rounded-lg text-xs font-bold hover:scale-105 transition ${room.roundStatus !== 'drawing' ? 'opacity-50' : ''}" ${room.roundStatus !== 'drawing' ? 'disabled' : ''}>✅ Benar</button>
-                <button onclick="window.mgDrawerRespond('${room.id}','kurang')" class="bg-amber-600 text-white py-2 rounded-lg text-xs font-bold hover:scale-105 transition ${room.roundStatus !== 'drawing' ? 'opacity-50' : ''}" ${room.roundStatus !== 'drawing' ? 'disabled' : ''}>🟡 Kurang</button>
-                <button onclick="window.mgDrawerRespond('${room.id}','salah')" class="bg-red-600 text-white py-2 rounded-lg text-xs font-bold hover:scale-105 transition ${room.roundStatus !== 'drawing' ? 'opacity-50' : ''}" ${room.roundStatus !== 'drawing' ? 'disabled' : ''}>❌ Salah</button>
-              </div>
-            </div>
-            `}
-          </div>
-        </div>
-      </div>`;
-
-    setTimeout(() => initMgCanvas(room, isDrawer), 100);
-    if (mgTimerInterval) clearInterval(mgTimerInterval);
-    mgTimerInterval = setInterval(() => updateMgTimer(room), 1000);
-    updateMgTimer(room);
-    renderMgGuessLog(room);
-  } else {
-    updateMgTimer(room);
-    renderMgGuessLog(room);
-    const scoreContainer = document.getElementById('mgScoreList');
-    if (scoreContainer) {
-      scoreContainer.innerHTML = players.map(pid => {
-        const pName = room.playerNames?.[pid] || 'Player';
-        const pPhoto = room.playerPhotos?.[pid] || '';
-        const sc = scores[pid] || 0;
-        const isDrawerP = pid === room.drawerId;
-        return `<div class="flex items-center gap-2 ${isDrawerP ? 'bg-green-900/30 border-green-600/40' : (pid === currentUser.uid ? 'bg-amber-900/30 border-amber-600/40' : 'bg-slate-800/60 border-slate-700')} border rounded-xl px-2 py-1.5 justify-between">
-          <div class="flex items-center gap-2 min-w-0">
-            <img src="${safeImageAttr(pPhoto || 'https://ui-avatars.com/api/?name='+encodeURIComponent(pName), false)}" class="w-6 h-6 rounded-full">
-            <span class="truncate text-xs">${pName}${pid === currentUser.uid ? ' (Kamu)' : ''}</span>
-          </div>
-          <div class="flex items-center gap-1">
-            ${isDrawerP ? '<i class="fas fa-paint-brush text-green-400 text-xs"></i>' : ''}
-            <span class="text-amber-400 font-bold text-xs">${sc}</span>
-          </div>
-        </div>`;
-      }).join('');
-    }
-    if (!isDrawer && mgCanvas && room.canvasData && room.canvasData !== mgLastCanvasData) {
-      mgLastCanvasData = room.canvasData;
-      const img = new Image();
-      img.onload = () => {
-        if (mgCtx) {
-          mgCtx.clearRect(0, 0, mgCanvas.width, mgCanvas.height);
-          mgCtx.drawImage(img, 0, 0, mgCanvas.width, mgCanvas.height);
-        }
-      };
-      img.src = room.canvasData;
-    }
-  }
-}
-
-function updateMgTimer(room) {
-  const timerEl = document.getElementById('mgTimerDisplay');
-  if (!timerEl) return;
-  const now = Date.now();
-  const timeLeft = Math.max(0, Math.floor((room.endTime - now) / 1000));
-  const mins = Math.floor(timeLeft / 60);
-  const secs = timeLeft % 60;
-  timerEl.textContent = `${mins}:${String(secs).padStart(2,'0')}`;
-  timerEl.classList.toggle('text-red-400', timeLeft <= 120);
-  timerEl.classList.toggle('text-amber-400', timeLeft > 120);
-  if (timeLeft <= 0) {
-    if (mgTimerInterval) { clearInterval(mgTimerInterval); mgTimerInterval = null; }
-    if (room.status === 'playing') window.mgTimeUp(room.id);
-  }
-}
-
-function renderMgGuessLog(room) {
-  const logEl = document.getElementById('mgGuessLog');
-  if (!logEl) return;
-  const log = room.guessLog || [];
-  logEl.innerHTML = log.slice(-30).map(l => {
-    const time = new Date(l.at || Date.now()).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    let cls = 'text-slate-400';
-    if (l.type === 'correct') cls = 'text-green-400 font-bold';
-    else if (l.type === 'wrong') cls = 'text-red-400';
-    else if (l.type === 'close') cls = 'text-amber-400';
-    else if (l.type === 'system') cls = 'text-purple-400 italic';
-    const tagHtml = l.uid ? getRoleTagsForUid(l.uid) : '';
-    return `<div class="${cls} mb-1">[${time}] ${l.text} ${tagHtml}</div>`;
-  }).join('');
-  logEl.scrollTop = logEl.scrollHeight;
-}
-
-function initMgCanvas(room, isDrawer) {
-  const canvas = document.getElementById('mgCanvas');
-  if (!canvas) return;
-  mgCanvas = canvas;
-  mgCtx = canvas.getContext('2d');
-  mgCtx.lineCap = 'round';
-  mgCtx.lineJoin = 'round';
-  if (room.canvasData && room.canvasData.startsWith('data:image')) {
-    const img = new Image();
-    img.onload = () => {
-      mgCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      mgDrawingHistory.push(canvas.toDataURL());
-      mgHistoryIndex = 0;
-    };
-    img.src = room.canvasData;
-  } else {
-    mgCtx.fillStyle = '#ffffff';
-    mgCtx.fillRect(0, 0, canvas.width, canvas.height);
-    mgDrawingHistory = [canvas.toDataURL()];
-    mgHistoryIndex = 0;
-  }
-  if (!isDrawer) { canvas.style.cursor = 'default'; return; }
-  const colors = ['#000000','#ffffff','#ef4444','#f97316','#fbbf24','#10b981','#3b82f6','#8b5cf6','#ec4899','#78716c','#0ea5e9','#84cc16'];
-  const colorsDiv = document.getElementById('mgColors');
-  if (colorsDiv) {
-    colorsDiv.innerHTML = colors.map(c => `<div class="w-6 h-6 rounded-full border-2 ${c === '#000000' ? 'border-amber-400' : 'border-slate-600'} cursor-pointer hover:scale-110 transition" style="background:${c}" data-color="${c}"></div>`).join('');
-    colorsDiv.querySelectorAll('[data-color]').forEach(sw => {
-      sw.onclick = () => {
-        mgBrushColor = sw.dataset.color;
-        colorsDiv.querySelectorAll('[data-color]').forEach(s => s.classList.remove('border-amber-400'));
-        sw.classList.add('border-amber-400');
-      };
-    });
-  }
-  document.querySelectorAll('.mg-tool-btn[data-tool]').forEach(btn => {
-    btn.onclick = () => {
-      mgTool = btn.dataset.tool;
-      document.querySelectorAll('.mg-tool-btn[data-tool]').forEach(b => { b.classList.remove('active','bg-amber-500','text-black'); b.classList.add('bg-slate-700','text-slate-300'); });
-      btn.classList.add('active','bg-amber-500','text-black');
-      btn.classList.remove('bg-slate-700','text-slate-300');
-    };
-  });
-  const sizeInput = document.getElementById('mgBrushSize');
-  const sizeLabel = document.getElementById('mgBrushSizeLabel');
-  if (sizeInput) {
-    sizeInput.oninput = () => {
-      mgBrushSize = parseInt(sizeInput.value);
-      sizeLabel.textContent = mgBrushSize + 'px';
-    };
-  }
-  let lastX = 0, lastY = 0, startX = 0, startY = 0, snapshot = null;
-  const getPos = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
-  };
-  const startDraw = (e) => {
-    e.preventDefault();
-    if (mgTool === 'fill') {
-      const pos = getPos(e);
-      floodFill(pos.x, pos.y, mgBrushColor);
-      pushHistory();
-      syncCanvas(room.id);
-      return;
-    }
-    mgDrawing = true;
-    const pos = getPos(e);
-    lastX = pos.x; lastY = pos.y;
-    startX = pos.x; startY = pos.y;
-    snapshot = mgCtx.getImageData(0, 0, canvas.width, canvas.height);
-    if (mgTool === 'brush') {
-      mgCtx.globalCompositeOperation = 'source-over';
-      mgCtx.strokeStyle = mgBrushColor;
-      mgCtx.lineWidth = mgBrushSize;
-      mgCtx.beginPath();
-      mgCtx.moveTo(lastX, lastY);
-      mgCtx.lineTo(lastX + 0.1, lastY + 0.1);
-      mgCtx.stroke();
-    }
-  };
-  const draw = (e) => {
-    if (!mgDrawing) return;
-    e.preventDefault();
-    const pos = getPos(e);
-    if (mgTool === 'brush' || mgTool === 'eraser') {
-      mgCtx.globalCompositeOperation = mgTool === 'eraser' ? 'destination-out' : 'source-over';
-      mgCtx.strokeStyle = mgTool === 'eraser' ? 'rgba(0,0,0,1)' : mgBrushColor;
-      mgCtx.lineWidth = mgTool === 'eraser' ? mgBrushSize * 2 : mgBrushSize;
-      mgCtx.beginPath();
-      mgCtx.moveTo(lastX, lastY);
-      mgCtx.lineTo(pos.x, pos.y);
-      mgCtx.stroke();
-      lastX = pos.x; lastY = pos.y;
-    } else if (mgTool === 'line') {
-      mgCtx.putImageData(snapshot, 0, 0);
-      mgCtx.globalCompositeOperation = 'source-over';
-      mgCtx.strokeStyle = mgBrushColor;
-      mgCtx.lineWidth = mgBrushSize;
-      mgCtx.beginPath();
-      mgCtx.moveTo(startX, startY);
-      mgCtx.lineTo(pos.x, pos.y);
-      mgCtx.stroke();
-    } else if (mgTool === 'rect') {
-      mgCtx.putImageData(snapshot, 0, 0);
-      mgCtx.globalCompositeOperation = 'source-over';
-      mgCtx.strokeStyle = mgBrushColor;
-      mgCtx.lineWidth = mgBrushSize;
-      mgCtx.strokeRect(startX, startY, pos.x - startX, pos.y - startY);
-    } else if (mgTool === 'circle') {
-      mgCtx.putImageData(snapshot, 0, 0);
-      mgCtx.globalCompositeOperation = 'source-over';
-      mgCtx.strokeStyle = mgBrushColor;
-      mgCtx.lineWidth = mgBrushSize;
-      const rx = Math.abs(pos.x - startX) / 2;
-      const ry = Math.abs(pos.y - startY) / 2;
-      const cx = (pos.x + startX) / 2;
-      const cy = (pos.y + startY) / 2;
-      mgCtx.beginPath();
-      mgCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      mgCtx.stroke();
-    }
-  };
-  const endDraw = () => {
-    if (!mgDrawing) return;
-    mgDrawing = false;
-    pushHistory();
-    syncCanvas(room.id);
-  };
-  canvas.addEventListener('mousedown', startDraw);
-  canvas.addEventListener('mousemove', draw);
-  canvas.addEventListener('mouseup', endDraw);
-  canvas.addEventListener('mouseleave', endDraw);
-  canvas.addEventListener('touchstart', startDraw, { passive: false });
-  canvas.addEventListener('touchmove', draw, { passive: false });
-  canvas.addEventListener('touchend', endDraw);
-  document.getElementById('mgUndoBtn').onclick = () => {
-    if (mgHistoryIndex > 0) {
-      mgHistoryIndex--;
-      const img = new Image();
-      img.onload = () => {
-        mgCtx.clearRect(0, 0, canvas.width, canvas.height);
-        mgCtx.drawImage(img, 0, 0);
-        syncCanvas(room.id);
-      };
-      img.src = mgDrawingHistory[mgHistoryIndex];
-    }
-  };
-  document.getElementById('mgClearBtn').onclick = () => {
-    if (!confirm('Hapus semua gambar?')) return;
-    mgCtx.fillStyle = '#ffffff';
-    mgCtx.fillRect(0, 0, canvas.width, canvas.height);
-    pushHistory();
-    syncCanvas(room.id);
-  };
-}
-
-function pushHistory() {
-  if (!mgCanvas) return;
-  const data = mgCanvas.toDataURL();
-  mgDrawingHistory = mgDrawingHistory.slice(0, mgHistoryIndex + 1);
-  mgDrawingHistory.push(data);
-  if (mgDrawingHistory.length > 30) mgDrawingHistory.shift();
-  mgHistoryIndex = mgDrawingHistory.length - 1;
-}
-
-async function syncCanvas(roomId) {
-  if (!mgCanvas || !roomId) return;
-  const data = mgCanvas.toDataURL('image/png');
-  try { await updateDoc(doc(db, 'mg_rooms', roomId), { canvasData: data, updatedAt: serverTimestamp() }); } catch (e) {}
-}
-
-function floodFill(x, y, color) {
-  if (!mgCtx || !mgCanvas) return;
-  const w = mgCanvas.width, h = mgCanvas.height;
-  const imageData = mgCtx.getImageData(0, 0, w, h);
-  const data = imageData.data;
-  const px = Math.floor(x), py = Math.floor(y);
-  if (px < 0 || px >= w || py < 0 || py >= h) return;
-  const idx = (py * w + px) * 4;
-  const targetR = data[idx], targetG = data[idx+1], targetB = data[idx+2], targetA = data[idx+3];
-  const fillRGB = hexToRgb(color);
-  if (!fillRGB) return;
-  if (targetR === fillRGB.r && targetG === fillRGB.g && targetB === fillRGB.b && targetA === 255) return;
-  const stack = [[px, py]];
-  while (stack.length > 0) {
-    const [cx, cy] = stack.pop();
-    const ci = (cy * w + cx) * 4;
-    if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
-    if (data[ci] !== targetR || data[ci+1] !== targetG || data[ci+2] !== targetB || data[ci+3] !== targetA) continue;
-    data[ci] = fillRGB.r; data[ci+1] = fillRGB.g; data[ci+2] = fillRGB.b; data[ci+3] = 255;
-    stack.push([cx+1, cy], [cx-1, cy], [cx, cy+1], [cx, cy-1]);
-  }
-  mgCtx.putImageData(imageData, 0, 0);
-}
-
-function hexToRgb(hex) {
-  const m = hex.match(/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i);
-  return m ? { r: parseInt(m[1],16), g: parseInt(m[2],16), b: parseInt(m[3],16) } : null;
-}
-
-window.mgDrawerRespond = async (roomId, type) => {
-  try {
-    const roomSnap = await getDoc(doc(db, 'mg_rooms', roomId));
-    if (!roomSnap.exists()) return;
-    const room = roomSnap.data();
-    if (room.drawerId !== currentUser.uid) return;
-    const log = room.guessLog || [];
-    let text = '';
-    if (type === 'benar') text = `✅ Benar! Jawaban: "${room.word}"`;
-    else if (type === 'kurang') text = `🟡 Kurang tepat, coba lagi!`;
-    else text = `❌ Salah, bukan itu!`;
-    log.push({ type: type === 'benar' ? 'correct' : type === 'kurang' ? 'close' : 'wrong', text, at: Date.now() });
-    const updates = { guessLog: log, updatedAt: serverTimestamp() };
-    if (type === 'benar') {
-      updates.roundStatus = 'correct';
-      updates.status = 'finished';
-      updates.endTime = Date.now();
-      const scores = room.scores || {};
-      scores[currentUser.uid] = (scores[currentUser.uid] || 0) + 5;
-      updates.scores = scores;
-    }
-    await updateDoc(doc(db, 'mg_rooms', roomId), updates);
-  } catch (e) { showToast('Gagal: ' + e.message); }
-};
-
-window.mgSubmitGuess = async () => {
-  const input = document.getElementById('mgGuessInput');
-  const button = document.getElementById('mgGuessBtn');
-  if (!input || !currentUser || !userProfile) return;
-  const normalizeGuess = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('id').replace(/\s+/g, ' ');
-  const guess = normalizeGuess(input.value);
-  if (!guess || mgGuessSubmitting) return;
-  const roomId = mgCurrentRoom?.id || getHash().match(/^minigame\/(.+)$/)?.[1] || '';
-  if (!roomId) { showToast('Room tidak ditemukan. Coba masuk ulang ke room.'); return; }
-  mgGuessSubmitting = true;
-  if (button) { button.disabled = true; button.dataset.originalHtml = button.innerHTML; button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; }
-  try {
-    const roomRef = doc(db, 'mg_rooms', roomId);
-    const roomSnap = await getDoc(roomRef);
-    if (!roomSnap.exists()) { showToast('Room tidak ditemukan.'); return; }
-    const room = { id: roomSnap.id, ...roomSnap.data() };
-    mgCurrentRoom = room;
-    if (!(room.players || []).includes(currentUser.uid)) { showToast('Kamu bukan anggota room ini.'); return; }
-    if (room.drawerId === currentUser.uid) { showToast('Kamu penggambar, tidak bisa menebak!'); return; }
-    if (room.roundStatus !== 'drawing' || room.status !== 'playing') { showToast('Ronde sudah selesai.'); return; }
-    const answer = normalizeGuess(room.word);
-    if (!answer) { showToast('Kata tebakan belum tersedia.'); return; }
-    const log = [...(room.guessLog || [])];
-    const isCorrect = guess === answer;
-    log.push({ type: isCorrect ? 'correct' : 'wrong', text: `${isCorrect ? '✅' : '❌'} ${userProfile.username || 'Player'}: "${guess}"`, uid: currentUser.uid, at: Date.now() });
-    const updates = { guessLog: log, updatedAt: serverTimestamp() };
-    if (isCorrect) {
-      updates.roundStatus = 'correct';
-      updates.status = 'finished';
-      updates.endTime = Date.now();
-      const scores = { ...(room.scores || {}) };
-      scores[currentUser.uid] = (scores[currentUser.uid] || 0) + 10;
-      scores[room.drawerId] = (scores[room.drawerId] || 0) + 5;
-      updates.scores = scores;
-    }
-    await updateDoc(roomRef, updates);
-    input.value = '';
-    if (!isCorrect) input.focus();
-  } catch (err) { showToast('Gagal mengirim jawaban: ' + (err?.message || 'Kesalahan tidak diketahui')); }
-  finally {
-    mgGuessSubmitting = false;
-    const liveButton = document.getElementById('mgGuessBtn');
-    if (liveButton) { liveButton.disabled = false; liveButton.innerHTML = liveButton.dataset.originalHtml || '<i class="fas fa-paper-plane"></i>'; }
-  }
-};
-document.addEventListener('click', (e) => {
-  if (e.target && (e.target.id === 'mgGuessBtn' || e.target.closest('#mgGuessBtn'))) window.mgSubmitGuess();
-});
-document.addEventListener('keypress', (e) => {
-  if (e.target && e.target.id === 'mgGuessInput' && e.key === 'Enter') window.mgSubmitGuess();
-});
-
-window.mgTimeUp = async (roomId) => {
-  try {
-    const roomSnap = await getDoc(doc(db, 'mg_rooms', roomId));
-    if (!roomSnap.exists()) return;
-    const room = roomSnap.data();
-    if (room.status !== 'playing') return;
-    const log = room.guessLog || [];
-    log.push({ type: 'system', text: '⏰ Waktu habis! Tidak ada yang menebak dengan benar.', at: Date.now() });
-    await updateDoc(doc(db, 'mg_rooms', roomId), { status: 'finished', roundStatus: 'timeup', guessLog: log, endTime: Date.now(), updatedAt: serverTimestamp() });
-  } catch (e) {}
-};
-
-function renderMgFinished(room) {
-  const container = document.getElementById('mainContent');
-  if (!container) return;
-  const scores = room.scores || {};
-  const players = room.players || [];
-  const sorted = [...players].sort((a, b) => (scores[b] || 0) - (scores[a] || 0));
-  const isCorrect = room.roundStatus === 'correct';
-  const isHost = room.hostId === currentUser.uid;
-  container.innerHTML = `
-    <div class="max-w-2xl mx-auto card-anim">
-      <div class="card-bg rounded-2xl p-6 mb-4 text-center ${isCorrect ? 'berlanjut-border' : 'tamat-border'}">
-        <div class="text-5xl mb-3">${isCorrect ? '🎉' : '⏰'}</div>
-        <h2 class="text-2xl font-black ${isCorrect ? 'text-green-400' : 'text-red-400'}">${isCorrect ? 'BENAR!' : 'WAKTU HABIS!'}</h2>
-        <p class="text-slate-400 mt-2">Jawaban yang benar adalah:</p>
-        <div class="text-3xl font-black text-amber-400 tracking-wider mt-3">${room.word}</div>
-      </div>
-      <div class="card-bg rounded-2xl p-6 mb-4">
-        <h3 class="font-bold text-lg mb-4 text-amber-400 text-center"><i class="fas fa-trophy mr-2"></i>Papan Skor</h3>
-        <div class="space-y-3">
-          ${sorted.map((pid, i) => {
-            const pName = room.playerNames?.[pid] || 'Player';
-            const pPhoto = room.playerPhotos?.[pid] || '';
-            const sc = scores[pid] || 0;
-            const isDrawerP = pid === room.drawerId;
-            const rankColors = ['bg-gradient-to-br from-yellow-400 to-amber-600 text-black','bg-gradient-to-br from-slate-300 to-slate-500 text-black','bg-gradient-to-br from-amber-700 to-amber-900 text-white'];
-            return `<div class="flex items-center gap-3 bg-slate-800/50 rounded-xl p-3 ${i === 0 ? 'border-2 border-amber-500' : ''}">
-              <div class="leaderboard-rank ${i < 3 ? rankColors[i] : 'bg-slate-700 text-slate-300'}">${i+1}</div>
-              <img src="${safeImageAttr(pPhoto || 'https://ui-avatars.com/api/?name='+encodeURIComponent(pName), false)}" class="w-10 h-10 rounded-full border border-slate-600">
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-sm truncate">${pName}${pid === currentUser.uid ? ' (Kamu)' : ''}</span>
-                  ${isDrawerP ? '<span class="text-[10px] bg-green-900/60 text-green-300 px-2 py-0.5 rounded-full">🎨 Penggambar</span>' : ''}
-                </div>
-              </div>
-              <span class="text-amber-400 font-black text-lg">${sc}</span>
-            </div>`;
-          }).join('')}
-        </div>
-      </div>
-      <div class="card-bg rounded-2xl p-6 mb-4">
-        <h3 class="font-bold text-sm text-amber-400 mb-3"><i class="fas fa-history mr-1"></i>Riwayat Tebakan</h3>
-        <div class="bg-slate-900/60 rounded-lg p-2 font-mono text-xs max-h-40 overflow-y-auto">
-          ${(room.guessLog || []).slice(-20).map(l => {
-            let cls = 'text-slate-400';
-            if (l.type === 'correct') cls = 'text-green-400 font-bold';
-            else if (l.type === 'wrong') cls = 'text-red-400';
-            else if (l.type === 'close') cls = 'text-amber-400';
-            else if (l.type === 'system') cls = 'text-purple-400 italic';
-            const tagHtml = l.uid ? getRoleTagsForUid(l.uid) : '';
-            return `<div class="${cls} mb-1">${l.text} ${tagHtml}</div>`;
-          }).join('')}
-        </div>
-      </div>
-      <div class="flex gap-3">
-        <button onclick="window.mgConfirmLeave('${room.id}')" class="flex-1 bg-slate-700 text-white font-bold py-3 rounded-full hover:scale-105 transition"><i class="fas fa-sign-out-alt mr-1"></i>Keluar</button>
-        ${isHost ? `<button onclick="window.mgPlayAgain('${room.id}')" class="flex-1 bg-purple-500 text-white font-bold py-3 rounded-full hover:scale-105 transition btn-glow"><i class="fas fa-redo mr-1"></i>Main Lagi</button>` : ''}
-      </div>
-    </div>`;
-}
-
-window.mgConfirmLeave = (roomId) => {
-  const modal = document.getElementById('modalContainer');
-  const content = document.getElementById('modalContent');
-  content.innerHTML = `
-    <div class="text-center">
-      <div class="w-20 h-20 mx-auto rounded-full bg-red-600/20 flex items-center justify-center mb-4"><i class="fas fa-sign-out-alt text-red-500 text-4xl"></i></div>
-      <h2 class="text-2xl font-black text-red-400 mb-2">Keluar dari Room?</h2>
-      <p class="text-slate-400 text-sm mb-6">Kamu yakin ingin keluar dari permainan? Progress akan hilang dan tidak bisa dilanjutkan.</p>
-      <div class="flex gap-3">
-        <button id="mgConfirmLeaveYes" class="flex-1 bg-red-600 text-white font-bold py-3 rounded-full hover:scale-105 transition">Ya, Keluar</button>
-        <button id="mgConfirmLeaveNo" class="flex-1 bg-slate-700 text-white font-bold py-3 rounded-full hover:scale-105 transition">Batal</button>
-      </div>
-    </div>`;
-  modal.classList.remove('hidden');
-  document.getElementById('mgConfirmLeaveNo').onclick = () => modal.classList.add('hidden');
-  document.getElementById('mgConfirmLeaveYes').onclick = () => { modal.classList.add('hidden'); window.mgLeaveRoom(roomId); };
-};
-
-window.mgLeaveRoom = async (roomId) => {
-  try {
-    const roomSnap = await getDoc(doc(db, 'mg_rooms', roomId));
-    if (!roomSnap.exists()) { navTo('minigame'); return; }
-    const room = roomSnap.data();
-    const players = (room.players || []).filter(p => p !== currentUser.uid);
-    const scores = { ...(room.scores || {}) }; delete scores[currentUser.uid];
-    const playerNames = { ...(room.playerNames || {}) }; delete playerNames[currentUser.uid];
-    const playerPhotos = { ...(room.playerPhotos || {}) }; delete playerPhotos[currentUser.uid];
-    if (players.length === 0) await deleteDoc(doc(db, 'mg_rooms', roomId));
-    else await updateDoc(doc(db, 'mg_rooms', roomId), { players, scores, playerNames, playerPhotos, updatedAt: serverTimestamp() });
-    await updateDoc(doc(db, 'users', currentUser.uid), { mgRoomId: null });
-    if (mgUnsubRoom) { mgUnsubRoom(); mgUnsubRoom = null; }
-    if (mgUnsubGuesses) { mgUnsubGuesses(); mgUnsubGuesses = null; }
-    if (mgTimerInterval) { clearInterval(mgTimerInterval); mgTimerInterval = null; }
-    if (mgCanvasSyncTimer) { clearInterval(mgCanvasSyncTimer); mgCanvasSyncTimer = null; }
-    mgCurrentRoom = null; mgMyRole = null;
-    showToast('Keluar dari room');
-    navTo('minigame');
-    renderPage();
-  } catch (e) { showToast('Gagal keluar: ' + e.message); }
-};
-
-window.mgPlayAgain = async (roomId) => {
-  try {
-    const roomSnap = await getDoc(doc(db, 'mg_rooms', roomId));
-    if (!roomSnap.exists()) return;
-    const room = roomSnap.data();
-    const players = room.players || [];
-    const drawerId = players[Math.floor(Math.random() * players.length)];
-    const drawerName = room.playerNames?.[drawerId] || 'Player';
-    const word = MG_WORD_LIST[Math.floor(Math.random() * MG_WORD_LIST.length)];
-    const scores = {};
-    players.forEach(p => scores[p] = 0);
-    await updateDoc(doc(db, 'mg_rooms', roomId), {
-      status: 'playing', drawerId, drawerName, word,
-      currentRound: (room.currentRound || 0) + 1, scores,
-      canvasData: '', drawingHistory: [],
-      guessLog: [{ type: 'system', text: `Ronde baru dimulai! ${drawerName} adalah penggambar.`, at: Date.now() }],
-      startTime: Date.now(), endTime: Date.now() + (MG_DRAW_TIME * 1000),
-      roundStatus: 'drawing', updatedAt: serverTimestamp()
-    });
-    showToast('Ronde baru dimulai!');
-  } catch (e) { showToast('Gagal: ' + e.message); }
-};
 
 // ============================================================
 // ===== UPLOAD GUIDE =========================================
