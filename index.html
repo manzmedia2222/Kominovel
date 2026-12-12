@@ -2343,6 +2343,11 @@ window.addCustomTag = async (id) => {
   else box.insertAdjacentHTML('beforeend', tagChipHtml(name, true));
   inp.value = '';
 };
+// Label tag yang menempel di atas gambar sampul (pojok kiri bawah).
+function coverTags(w, max = 3, cls = 'text-[10px]') {
+  const tags = workTags(w).slice(0, max);
+  return tags.length ? `<div class="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1 pointer-events-none" style="z-index:5;text-shadow:0 1px 2px rgba(0,0,0,.5)">${tags.map(t => `<span class="${cls} px-2 py-0.5 rounded-md font-bold shadow max-w-full truncate" style="background:#0369a1;color:#fff">${escHtml(t)}</span>`).join('')}</div>` : '';
+}
 function tagBadges(w, cls = 'text-[10px]') {
   return workTags(w).map(t => `<span class="${cls} px-2 py-0.5 rounded-full font-bold bg-sky-700 text-white">#${escHtml(t)}</span>`).join('');
 }
@@ -4607,14 +4612,15 @@ function renderReviewReaderModal() {
     <div class="p-4 overflow-y-auto" style="max-height:calc(95vh - 70px)">
       <div class="review-card mb-4">
         <div class="flex items-start gap-3">
-          <div class="w-16 h-22 bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
+          <div class="w-16 h-22 bg-slate-800 rounded-lg overflow-hidden flex-shrink-0 relative">
+            ${coverTags(w, 1, 'text-[8px]')}
             ${w.coverURL ? `<img src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(w.coverURL))}','Sampul: ${escAttr(w.title)}')">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-2xl text-slate-600"></i></div>`}
           </div>
           <div class="flex-1 min-w-0">
             <h3 class="font-bold text-sm">${escHtml(w.title)}</h3>
             <p class="text-xs text-slate-400 mt-1 line-clamp-2">${escHtml(w.teaser || '')}</p>
             <div class="flex flex-wrap gap-1 mt-2">
-              ${parseCategories(w.category).map(c => `<span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded-full">${escHtml(c)}</span>`).join('')}${tagBadges(w)}
+              ${parseCategories(w.category).map(c => `<span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded-full">${escHtml(c)}</span>`).join('')}
             </div>
             <div class="flex items-center gap-3 mt-2 text-[10px] text-slate-400">
               <span><i class="fas fa-eye text-amber-400"></i> ${formatCount(w.views || 0)}</span>
@@ -6863,6 +6869,7 @@ function renderSlideCard(work, idx, newIds = new Set()) {
           ${workStatusBadge(work)}
           ${statusLabel(work.isTamat)}
           ${resumeBadge}
+          ${coverTags(work, 2, 'text-[9px]')}
           ${reportBadge}
           <div class="absolute bottom-1 left-1 right-1 flex justify-between items-center pointer-events-none">
             <span class="view-badge bg-black/70 backdrop-blur px-1.5 py-0.5 rounded-full text-[9px]"><i class="fas fa-eye"></i> <span data-view-id="${work.id}" data-val="${work.views || 0}">${formatCount(work.views || 0)}</span></span>
@@ -6874,7 +6881,6 @@ function renderSlideCard(work, idx, newIds = new Set()) {
           <div class="flex flex-wrap gap-1 mt-1.5">
             ${cats.slice(0,2).map(c => `<span class="kn-cat text-[9px] bg-slate-700 px-1.5 py-0.5 rounded-full" title="${escAttr(c)}">${escHtml(c)}</span>`).join('')}${cats.length > 2 ? `<span class="kn-cat kn-cat-more text-[9px] bg-slate-700 px-1.5 py-0.5 rounded-full" title="${escAttr(cats.slice(2).join(', '))}">…</span>` : ''}
           </div>
-          ${workTags(work).length ? `<div class="flex flex-wrap gap-1 mt-1">${tagBadges({ tags: workTags(work).slice(0, 3) })}</div>` : ''}
         <p class="kn-teaser ${work.teaser ? '' : 'kn-teaser-empty'}">${escHtml(work.teaser || 'Belum ada teaser.')}</p>
           <div class="mt-1.5 flex items-center gap-1 text-[10px] text-slate-500">
             <div class="flex items-center gap-1 flex-1 min-w-0 cursor-pointer hover:opacity-80" onclick="event.stopPropagation();navTo('user/${work.authorId}')">
@@ -6952,6 +6958,7 @@ function renderWorkList(container, works, newIds = new Set(), skipAnim = false) 
         ${workStatusBadge(work)}
         ${statusLabel(work.isTamat)}
         ${resumeBadge}
+        ${coverTags(work)}
         ${reportBadge}
         <div class="absolute bottom-2 left-2 right-2 flex justify-between items-center pointer-events-none">
           <span class="view-badge bg-black/70 backdrop-blur px-2 py-1 rounded-full"><i class="fas fa-eye"></i> <span data-view-id="${work.id}" data-val="${work.views || 0}">${formatCount(work.views || 0)}</span></span>
@@ -6963,7 +6970,6 @@ function renderWorkList(container, works, newIds = new Set(), skipAnim = false) 
         <div class="flex flex-wrap gap-1 mt-2">
           ${cats.slice(0,2).map(c => `<span class="kn-cat text-[10px] md:text-xs bg-slate-700 px-1.5 py-0.5 rounded-full" title="${escAttr(c)}">${escHtml(c)}</span>`).join('')}${cats.length > 2 ? `<span class="kn-cat kn-cat-more text-[10px] md:text-xs bg-slate-700 px-1.5 py-0.5 rounded-full" title="${escAttr(cats.slice(2).join(', '))}">…</span>` : ''}
         </div>
-        ${workTags(work).length ? `<div class="flex flex-wrap gap-1 mt-1">${tagBadges({ tags: workTags(work).slice(0, 3) })}</div>` : ''}
         <p class="kn-teaser ${work.teaser ? '' : 'kn-teaser-empty'}">${escHtml(work.teaser || 'Belum ada teaser.')}</p>
         <div class="mt-2 flex items-center gap-2 text-xs text-slate-500">
           <div class="flex items-center gap-1 flex-1 min-w-0 cursor-pointer hover:opacity-80" onclick="event.stopPropagation();navTo('user/${work.authorId}')">
@@ -7412,7 +7418,8 @@ function nonpublishBanner(work) {
       <h2 class="text-2xl font-black text-slate-300 mb-2">BELUM DIPUBLISH</h2>
       <p class="text-slate-400 text-sm mb-4">Karya ini belum dipublikasikan oleh kreator. Kamu bisa melihat sampul, teaser, dan deskripsinya, tetapi chapter/episode belum tersedia untuk dibaca.</p>
       <div class="flex flex-col md:flex-row gap-4 max-w-2xl mx-auto mt-6">
-        <div class="w-full md:w-40 h-56 bg-slate-800 rounded-xl overflow-hidden flex-shrink-0 mx-auto">
+        <div class="w-full md:w-40 h-56 bg-slate-800 rounded-xl overflow-hidden flex-shrink-0 mx-auto relative">
+          ${coverTags(work)}
           ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover grayscale opacity-70">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-4xl text-slate-600"></i></div>`}
         </div>
         <div class="flex-1 text-left">
@@ -7420,7 +7427,7 @@ function nonpublishBanner(work) {
           <p class="text-amber-400/90 italic mt-2 text-sm">${escHtml(work.teaser || '')}</p>
           <p class="text-slate-400 mt-2 text-xs">${escHtml(work.description || '')}</p>
           <div class="flex flex-wrap gap-1 mt-3">
-            ${parseCategories(work.category).map(c => `<span class="bg-slate-700 px-2 py-0.5 rounded-full text-xs">${escHtml(c)}</span>`).join('')}${tagBadges(work, 'text-xs')}
+            ${parseCategories(work.category).map(c => `<span class="bg-slate-700 px-2 py-0.5 rounded-full text-xs">${escHtml(c)}</span>`).join('')}
           </div>
           <div class="mt-3 flex items-center gap-2 cursor-pointer hover:opacity-80" onclick="navTo('user/${work.authorId}')">
             <img src="${safeImageAttr(work.authorPhotoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(work.authorName||'U'), false)}" class="w-8 h-8 rounded-full border border-slate-700">
@@ -7678,6 +7685,7 @@ async function renderReader(container, novelId, chapterId = null) {
           <div class="w-full md:w-48 h-64 bg-slate-800 rounded-xl overflow-hidden flex-shrink-0 relative">
             ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(work.coverURL))}','Sampul: ${escAttr(work.title)}')" onerror="this.style.display='none';">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-5xl text-slate-600"></i></div>`}
             ${statusLabel(work.isTamat)}
+            ${coverTags(work, 6, 'text-xs')}
           </div>
           <div class="flex-1">
             <h1 class="text-xl md:text-2xl font-black">${escHtml(work.title || '')}${isUnggulanAuthor ? ' <span class="unggulan-tag">⭐ UNGGULAN</span>' : ''}</h1>
@@ -7689,7 +7697,7 @@ async function renderReader(container, novelId, chapterId = null) {
               <i class="fas fa-${isFollowingThisWork ? 'check' : 'bell'}"></i> ${isFollowingThisWork ? 'Mengikuti Karya' : 'Ikuti Karya & Notifikasi'}
             </button>
             <p class="text-slate-400 mt-2 text-sm">${escHtml(work.description || '')}</p>
-            <div class="flex items-center gap-3 mt-3 text-sm flex-wrap">${cats.map(c => `<span class="bg-slate-700 px-3 py-1 rounded-full text-xs">${escHtml(c)}</span>`).join('')}${tagBadges(work, 'text-xs')}</div>
+            <div class="flex items-center gap-3 mt-3 text-sm flex-wrap">${cats.map(c => `<span class="bg-slate-700 px-3 py-1 rounded-full text-xs">${escHtml(c)}</span>`).join('')}</div>
             <div class="mt-3 flex items-center gap-2 cursor-pointer hover:opacity-80" onclick="navTo('user/${work.authorId}')">
               <img src="${safeImageAttr(work.authorPhotoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(work.authorName||'U'), false)}" class="w-8 h-8 rounded-full border border-slate-700">
               <span class="text-sm text-amber-400 hover:underline">${escHtml(work.authorName || 'Anonim')}${vBadge}</span>
