@@ -3812,22 +3812,8 @@ function renderMobileNav() {
   `).join('');
   items.querySelectorAll('.mobile-nav-item').forEach(b => {
     b.onclick = () => {
-      if (b.dataset.nav === 'help-komi') {
-        closeMobileNav();
-        const panel = document.getElementById('komiFloatPanel');
-        if (panel) {
-          panel.setAttribute('aria-hidden','false');
-          panel.classList.add('kn-help-panel-open','open');
-          panel.style.display='block';
-          panel.style.position='fixed';
-          panel.style.right='14px';
-          panel.style.bottom='90px';
-          panel.style.zIndex='99999';
-          panel.style.visibility='visible';
-          panel.style.opacity='1';
-          document.getElementById('komiFloatClose')?.focus();
-        }
-      } else { navTo(b.dataset.nav); closeMobileNav(); }
+      if (b.dataset.nav === 'help-komi') { navTo('panduan'); closeMobileNav(); }
+      else { navTo(b.dataset.nav); closeMobileNav(); }
     };
   });
 }
@@ -5997,7 +5983,6 @@ async function renderPage() {
 
   // Mark notif seen berdasarkan halaman
   const base = hash.split('/')[0];
-  if (base === 'berita') markNotifSeen('berita', Date.now());
 
   updateActiveNav();
   if (isBanned(userProfile) && (hash === 'muan' || hash.startsWith('creator'))) { renderBanScreen(main); return; }
@@ -6242,6 +6227,7 @@ async function renderPanduan(container) {
     <ul>
       <li>🧹 <b>PENYEDERHANAAN FITUR</b> — Chat Publik, Clan, Stiker, dan Pertemanan/DM sudah dihapus supaya KomiNovel fokus ke membaca komik &amp; novel, lebih ringan, dan lebih mudah dijaga keamanannya. Karya, bookmark, komentar, follow, level, dan notifikasi tetap ada seperti biasa.</li>
       <li>🔗 <b>LINK LEBIH BERSIH</b> — Alamat halaman sekarang tanpa tanda #, contoh <b>kominovel.vercel.app/reader/xxxx</b>. Link lama dengan # tetap bisa dibuka.</li>
+      <li>🖼️ <b>UKURAN COVER</b> — Disarankan rasio potret 2:3 (600 × 900 px), JPG/PNG/WebP. Cover chapter novel bersifat opsional. Hindari teks penting di tepi karena beberapa kartu memakai crop.</li>
       <li>🔔 <b>NOTIFIKASI PUSH</b> — Komik/novel baru, chapter/episode terbaru, dan berita langsung masuk ke HP/PC kamu, bahkan saat web ditutup. Aktifkan lewat ikon lonceng.</li>
       <li>✅ <b>CENTANG PENULIS/KOMIKUS</b> — Centang kuning (novelis) &amp; oranye (komikus) tampil konsisten di kartu karya dan profil.</li>
       <li>⚡ <b>BANNER LEBIH RINGAN</b> — Banner beranda tetap berganti otomatis tapi tanpa animasi, supaya tidak lag di HP low-end.</li>
@@ -7315,7 +7301,6 @@ async function openBeritaModal(id, container) {
           authorName: userProfile?.username || 'Admin',
           createdAt: serverTimestamp()
         });
-        pushNotify({ kind: 'berita', id: beritaRef.id });
       }
       showToast('Berita disimpan!');
       modal.classList.add('hidden');
@@ -8973,7 +8958,7 @@ async function renderCreatorDashboard(container) {
         <div id="f-${sid}" class="hidden border-t border-slate-700 pt-4 space-y-3 mt-3">
           <input type="text" id="ct-${sid}" placeholder="${w.type === 'novel' ? 'Judul Chapter *' : 'Judul Eps (opsional)'}" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
           ${wGroups.length ? `<div><label class="block text-xs font-semibold text-amber-400 mb-1">Masukkan ke ${gl}</label>${groupSelectHtml('cg-' + sid, wGroups, wGroups[wGroups.length - 1].id, w.type)}</div>` : ''}
-          ${w.type === 'novel' ? `${buildNovelEditorHtml('cc-' + sid)}` : `${multiImageField('mi-' + sid)}`}
+          ${w.type === 'novel' ? `${buildNovelEditorHtml('cc-' + sid)}<div><label class=\"block text-xs font-semibold mb-1 text-slate-300\">Cover Chapter (opsional)</label><input type=\"url\" id=\"chcover-${sid}\" placeholder=\"URL gambar cover chapter (rasio 2:3)\" class=\"w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm\"><p class=\"text-[11px] text-slate-500 mt-1\">Disarankan 600 × 900 px, JPG/PNG/WebP. Cover tidak wajib.</p></div>` : `${multiImageField('mi-' + sid)}`}
           <div><label class="block text-xs font-semibold mb-1 text-slate-300">Link pada ${w.type === 'novel' ? 'chapter' : 'episode'} (opsional)</label><input type="url" id="chlink-${sid}" placeholder="Tempel link apa saja (dukungan, sumber, media sosial, dll.)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></div>
           <div class="mt-3"><label class="block text-xs font-semibold mb-1">Jadwalkan rilis (opsional)</label><input type="datetime-local" id="release-${sid}" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"><p class="text-[11px] text-slate-500 mt-1">Kosongkan untuk langsung terbit.</p></div>
           <div class="flex gap-2"><button class="subC bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-bold flex-1 hover:scale-105 transition" data-wid="${w.id}" data-type="${w.type}" data-sid="${sid}">Simpan</button><button class="canC bg-slate-700 text-slate-300 px-4 py-2 rounded-lg text-sm font-bold" data-sid="${sid}">Batal</button></div>
@@ -9095,7 +9080,7 @@ async function renderCreatorDashboard(container) {
         const c = sanitizeNovelHtml(document.getElementById('cc-' + sid).innerHTML).trim();
         if (!t) { showToast('Judul wajib'); return; }
         if (!c) { showToast('Isi wajib'); return; }
-        const newChapterRef = await addDoc(collection(db,'works',wid,'chapters'), { number: next, title: t, content: c, images: [], groupId, supportUrl, supportLabel: 'Buka link', ...(releaseAt ? {releaseAt, releaseStatus:'scheduled'} : {releaseStatus:'published'}), createdAt: serverTimestamp() });
+        const newChapterRef = await addDoc(collection(db,'works',wid,'chapters'), { number: next, title: t, content: c, images: [], coverImage: (document.getElementById('chcover-' + sid)?.value || '').trim(), chapterCoverURL: (document.getElementById('chcover-' + sid)?.value || '').trim(), groupId, supportUrl, supportLabel: 'Buka link', ...(releaseAt ? {releaseAt, releaseStatus:'scheduled'} : {releaseStatus:'published'}), createdAt: serverTimestamp() });
         try {
           const workSnapForFollowers = await getDoc(doc(db, 'works', wid));
           if (workSnapForFollowers.exists()) {
