@@ -9995,14 +9995,14 @@ document.addEventListener('visibilitychange', () => {
 
 let _knGlobalWorksUnsub=null; const _knGlobalChapterUnsubs=new Map();
 const _knGlobalSeenWorks=new Set(), _knGlobalSeenChapters=new Set(); let _knGlobalInitialised=false;
-function initGlobalReleaseNotifications(){
+window.initGlobalReleaseNotifications = function initGlobalReleaseNotifications(){
   if(_knGlobalWorksUnsub)return;
   _knGlobalWorksUnsub=onSnapshot(query(collection(db,'works'),where('status','==','publish')),snap=>{
     snap.forEach(wd=>{const w={id:wd.id,...wd.data()};
-      if(_knGlobalInitialised&&!_knGlobalSeenWorks.has(w.id)&&w.authorId!==currentUser?.uid) enqueueV111Notif({id:'all-work-'+w.id,kind:'work',label:'Karya baru',icon:'fa-book-open',title:'Karya baru di KomiNovel',body:`${w.type==='novel'?'Novel':'Komik'} baru: ${w.title||'Tanpa judul'}`,workId:w.id});
+      if(_knGlobalInitialised&&!_knGlobalSeenWorks.has(w.id)&&w.authorId!==currentUser?.uid) enqueueV111Notif({id:'all-work-'+w.id,kind:'work',label:'Karya baru',icon:'fa-book-open',title:'Karya baru di KomiNovel',body:`${w.type==='novel'?'Novel':'Komik'} baru: ${w.title||'Tanpa judul'}`,workId:w.id}); window.addKomiGlobalReleaseNotification?.({id:'all-work-'+w.id,kind:'work',title:'Karya baru di KomiNovel',body:`${w.type==='novel'?'Novel':'Komik'} baru: ${w.title||'Tanpa judul'}`,workId:w.id});
       _knGlobalSeenWorks.add(w.id);
       if(!_knGlobalChapterUnsubs.has(w.id)){let first=true;const unsub=onSnapshot(query(collection(db,'works',w.id,'chapters'),orderBy('number','asc')),cs=>{
-        cs.docChanges().forEach(change=>{if(change.type!=='added')return;const ch={id:change.doc.id,...change.doc.data()},key=w.id+':'+ch.id;if(first){_knGlobalSeenChapters.add(key);return;}if(_knGlobalSeenChapters.has(key)||ch.releaseStatus==='scheduled')return;_knGlobalSeenChapters.add(key);if(w.authorId!==currentUser?.uid)enqueueV111Notif({id:'all-ch-'+key,kind:'chapter',label:'Pembaruan karya',icon:'fa-book-open',title:w.type==='novel'?'Chapter baru':'Episode baru',body:`${w.title||'Karya'} • ${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}${ch.title?': '+ch.title:''}`,workId:w.id,hash:`reader/${w.id}/${ch.id}`});});first=false;
+        cs.docChanges().forEach(change=>{if(change.type!=='added')return;const ch={id:change.doc.id,...change.doc.data()},key=w.id+':'+ch.id;if(first){_knGlobalSeenChapters.add(key);return;}if(_knGlobalSeenChapters.has(key)||ch.releaseStatus==='scheduled')return;_knGlobalSeenChapters.add(key);if(w.authorId!==currentUser?.uid)enqueueV111Notif({id:'all-ch-'+key,kind:'chapter',label:'Pembaruan karya',icon:'fa-book-open',title:w.type==='novel'?'Chapter baru':'Episode baru',body:`${w.title||'Karya'} • ${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}${ch.title?': '+ch.title:''}`,workId:w.id,hash:`reader/${w.id}/${ch.id}`}); window.addKomiGlobalReleaseNotification?.({id:'all-ch-'+key,kind:'chapter',title:w.type==='novel'?'Chapter baru':'Episode baru',body:`${w.title||'Karya'} • ${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}${ch.title?': '+ch.title:''}`,workId:w.id,hash:`reader/${w.id}/${ch.id}`});});first=false;
       },e=>console.warn('[KomiNovel] Listener chapter global:',e));_knGlobalChapterUnsubs.set(w.id,unsub);}
     }); _knGlobalInitialised=true;
   },e=>console.warn('[KomiNovel] Listener karya global:',e));
@@ -10229,4 +10229,53 @@ function initGlobalReleaseNotifications(){
 #komiFloatToggle:active{cursor:grabbing}
 #komiFloatPanel{max-width:calc(100vw - 28px)}
 </style>
+
+<style id="kominovel-assistant-redesign">
+/* Komi assistant no longer floats/drags around the screen; compact fixed help button */
+#komiFloatRoot{position:fixed!important;right:18px!important;top:calc(122px + env(safe-area-inset-top))!important;left:auto!important;bottom:auto!important;z-index:99990!important;touch-action:auto!important;width:auto!important;height:auto!important}
+#komiFloatToggle{width:auto!important;height:42px!important;min-width:42px!important;padding:0 13px!important;border-radius:13px!important;background:linear-gradient(135deg,#fbbf24,#f59e0b)!important;color:#211405!important;filter:none!important;box-shadow:0 6px 18px #0005!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;font-weight:900!important}
+#komiFloatToggle img{display:none!important}
+#komiFloatToggle:after{content:"Bantuan";font-size:12px;letter-spacing:.1px}
+#komiFloatToggle:before{content:"?";font-size:16px;font-weight:1000}
+#komiFloatPanel{bottom:auto!important;top:calc(100% + 10px)!important;right:0!important;left:auto!important;width:min(360px,calc(100vw - 28px))!important}
+#komiFloatRoot,#komiFloatToggle{user-select:auto!important;-webkit-user-select:auto!important;cursor:pointer!important}
+@media(max-width:520px){#komiFloatRoot{top:calc(116px + env(safe-area-inset-top))!important;right:12px!important}#komiFloatToggle{height:38px!important;padding:0 10px!important}}
+</style>
+
+
+<script id="kominovel-assistant-fixed-v2">
+(function(){
+ const root=document.getElementById('komiFloatRoot'),btn=document.getElementById('komiFloatToggle');
+ if(!root||!btn)return;
+ root.style.left='';root.style.right='18px';root.style.top='122px';root.style.bottom='';
+ try{localStorage.removeItem('kominovel_komi_float_position_v1')}catch(e){}
+ btn.setAttribute('aria-label','Buka Bantuan KomiNovel');
+ btn.innerHTML='';
+ btn.addEventListener('click',function(){root.style.left='';root.style.right='18px';root.style.top='122px';root.style.bottom='';});
+})();
+</script>
+
+
+<script id="kominovel-global-release-inbox-v2">
+(function(){
+ const KEY='kominovel_global_release_inbox_v2';
+ function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
+ function save(a){try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,80)))}catch(e){}}
+ window.komiGlobalReleaseInbox=load();
+ window.addKomiGlobalReleaseNotification=function(item){
+   if(!item||!item.id)return;
+   const arr=load();if(arr.some(x=>x.id===item.id))return;
+   arr.unshift({...item,read:false,localRelease:true,createdAt:Date.now()});save(arr);
+   window.komiGlobalReleaseInbox=arr;
+   // Keep current app's bell badge in sync; global releases do not require following a work.
+   const bell=document.getElementById('v111NotifBtn');
+   if(bell){let badge=bell.querySelector('.notif-badge');if(!badge){badge=document.createElement('span');badge.className='notif-badge';bell.appendChild(badge)}badge.textContent=String(arr.filter(x=>!x.read).length);badge.style.display='flex';}
+   if(typeof showInAppNotif==='function')showInAppNotif({...item,label:item.kind==='chapter'?'Chapter baru':'Karya baru',icon:'fa-book-open'});
+ };
+ // Hook existing global publisher listener to save every new work/chapter in a local inbox.
+ const original=window.initGlobalReleaseNotifications;
+ if(typeof original==='function'&&!window.__knReleaseWrapped){window.__knReleaseWrapped=true;window.initGlobalReleaseNotifications=function(){return original.apply(this,arguments)};}
+})();
+</script>
+
 </body>
