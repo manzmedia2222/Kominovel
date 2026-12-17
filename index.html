@@ -1679,7 +1679,7 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 </style>
 
 <style id="komi-floating-styles">
-#komiFloatRoot{position:fixed;right:18px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:99990;font-family:Inter,system-ui,sans-serif}
+#komiFloatRoot{position:fixed;right:18px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:99990;font-family:Inter,system-ui,sans-serif;display:block!important;pointer-events:none}#komiFloatPanel{pointer-events:auto}
 #komiFloatToggle{width:86px;height:86px;border:0;background:transparent;padding:0;cursor:pointer;filter:drop-shadow(0 7px 13px #0009);transition:transform .2s}
 #komiFloatToggle:hover{transform:translateY(-4px) scale(1.04)}
 #komiFloatToggle img{width:100%;height:100%;object-fit:contain}
@@ -1787,6 +1787,7 @@ body.kn-reader-page #komiFloatRoot{display:none!important}
 <button type="button" class="kn-topitem kn-topmore" onclick="openMobileNav()" aria-label="Buka menu lengkap"><i class="fas fa-grip"></i> Lainnya</button>
 </nav>
 <div class="flex items-center gap-2">
+<button id="v111NotifBtn" type="button" class="v111-notif-btn" title="Notifikasi" aria-label="Buka notifikasi"><i class="fas fa-bell"></i><span class="notif-badge" id="v111NotifBadge" style="display:none">0</span></button>
 <button id="themeToggle" type="button" class="theme-toggle-btn" title="Ganti tema" aria-label="Ganti tema">
 <i id="themeToggleIcon" class="fas fa-sun"></i><span id="themeToggleText">Terang</span>
 </button>
@@ -3788,6 +3789,7 @@ async function checkBirthdays() {
 // ===== NAVIGASI MOBILE ======================================
 // ============================================================
 const NAV_MAP = [
+  { id:'help-komi', icon:'fa-circle-question', label:'Bantuan Komi' },
   { id:'bookmark', icon:'fa-bookmark', label:'Bookmark' },
   { id:'profil', icon:'fa-user-circle', label:'Profil' },
   { id:'about-dev', icon:'fa-code', label:'Tentang', color:'text-sky-400' },
@@ -3809,7 +3811,24 @@ function renderMobileNav() {
     </button>
   `).join('');
   items.querySelectorAll('.mobile-nav-item').forEach(b => {
-    b.onclick = () => { navTo(b.dataset.nav); closeMobileNav(); };
+    b.onclick = () => {
+      if (b.dataset.nav === 'help-komi') {
+        closeMobileNav();
+        const panel = document.getElementById('komiFloatPanel');
+        if (panel) {
+          panel.setAttribute('aria-hidden','false');
+          panel.classList.add('kn-help-panel-open','open');
+          panel.style.display='block';
+          panel.style.position='fixed';
+          panel.style.right='14px';
+          panel.style.bottom='90px';
+          panel.style.zIndex='99999';
+          panel.style.visibility='visible';
+          panel.style.opacity='1';
+          document.getElementById('komiFloatClose')?.focus();
+        }
+      } else { navTo(b.dataset.nav); closeMobileNav(); }
+    };
   });
 }
 function openMobileNav() { renderMobileNav(); document.getElementById('mobileNavOverlay').classList.add('active'); document.getElementById('mobileNavDrawer').classList.add('active'); }
@@ -5728,6 +5747,12 @@ function renderV111NotifPanel() {
   if (!currentUser) {
     list.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">Masuk untuk melihat notifikasi.</div>`;
     return;
+  }
+  const bell = document.getElementById('v111NotifBtn');
+  if (bell) {
+    const badge = bell.querySelector('.notif-badge');
+    const unreadCount = v111NotifItems.filter(n => !n.read).length;
+    if (badge) { badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount); badge.style.display = unreadCount ? 'flex' : 'none'; }
   }
   if (v111NotifItems.length === 0) {
     list.innerHTML = `<div class="p-6 text-center text-sm text-slate-400"><i class="fas fa-bell-slash text-2xl mb-2"></i><p>Belum ada notifikasi.</p></div>`;
@@ -9757,10 +9782,10 @@ async function renderAdminPanel(container) {
         </div>
         <label class="block text-sm font-semibold mb-1">Nomor WA Admin Utama</label>
         <input id="adminWANumber" type="text" value="${localStorage.getItem('adminWA') || WA_NUMBER}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm mb-4">
-        <label class="block text-sm font-semibold mb-1">Kontak WhatsApp untuk Floating Komi</label>
+        <label class="block text-sm font-semibold mb-1">Kontak WhatsApp Bantuan Komi</label>
         <p class="text-xs text-slate-400 mb-2">Satu kontak per baris dengan format: Nama|Nomor. Contoh: Admin 1|082254388144</p>
         <textarea id="komiSupportContactsInput" rows="4" placeholder="Admin 1|082254388144" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">Admin 1|082254388144</textarea>
-        <button id="saveKomiSupportContacts" class="mt-2 w-full bg-emerald-600 text-white font-bold py-2 rounded-full">Simpan Kontak Floating</button>
+        <button id="saveKomiSupportContacts" class="mt-2 w-full bg-emerald-600 text-white font-bold py-2 rounded-full">Simpan Kontak Bantuan</button>
         <button id="saveSettings" class="mt-3 w-full bg-amber-500 text-black font-bold py-2 rounded-full hover:scale-105 transition">Simpan Nomor Utama</button>
       </div>
     </div>`;
@@ -9805,10 +9830,10 @@ async function renderAdminPanel(container) {
       btn.disabled = true; btn.textContent = 'Menyimpan...';
       try {
         await setDoc(doc(db, 'settings', 'supportContacts'), { contacts, updatedAt: serverTimestamp(), updatedBy: currentUser?.uid || '' }, { merge: true });
-        showToast('Kontak floating berhasil diperbarui untuk pengunjung');
+        showToast('Kontak bantuan berhasil diperbarui untuk pengunjung');
         window.loadKomiSupportContacts?.();
       } catch(e) { console.error(e); showToast('Gagal menyimpan kontak. Periksa izin Firestore untuk settings/supportContacts.'); }
-      finally { btn.disabled = false; btn.textContent = 'Simpan Kontak Floating'; }
+      finally { btn.disabled = false; btn.textContent = 'Simpan Kontak Bantuan'; }
     };
     document.getElementById('toggleMaintenanceBtn').onclick = () => {
       window.toggleMaintenance(!isOn);
@@ -9995,14 +10020,14 @@ document.addEventListener('visibilitychange', () => {
 
 let _knGlobalWorksUnsub=null; const _knGlobalChapterUnsubs=new Map();
 const _knGlobalSeenWorks=new Set(), _knGlobalSeenChapters=new Set(); let _knGlobalInitialised=false;
-window.initGlobalReleaseNotifications = function initGlobalReleaseNotifications(){
+function initGlobalReleaseNotifications(){
   if(_knGlobalWorksUnsub)return;
   _knGlobalWorksUnsub=onSnapshot(query(collection(db,'works'),where('status','==','publish')),snap=>{
     snap.forEach(wd=>{const w={id:wd.id,...wd.data()};
-      if(_knGlobalInitialised&&!_knGlobalSeenWorks.has(w.id)&&w.authorId!==currentUser?.uid) enqueueV111Notif({id:'all-work-'+w.id,kind:'work',label:'Karya baru',icon:'fa-book-open',title:'Karya baru di KomiNovel',body:`${w.type==='novel'?'Novel':'Komik'} baru: ${w.title||'Tanpa judul'}`,workId:w.id}); window.addKomiGlobalReleaseNotification?.({id:'all-work-'+w.id,kind:'work',title:'Karya baru di KomiNovel',body:`${w.type==='novel'?'Novel':'Komik'} baru: ${w.title||'Tanpa judul'}`,workId:w.id});
+      if(_knGlobalInitialised&&!_knGlobalSeenWorks.has(w.id)&&w.authorId!==currentUser?.uid) enqueueV111Notif({id:'all-work-'+w.id,kind:'work',label:'Karya baru',icon:'fa-book-open',title:'Karya baru di KomiNovel',body:`${w.type==='novel'?'Novel':'Komik'} baru: ${w.title||'Tanpa judul'}`,workId:w.id});
       _knGlobalSeenWorks.add(w.id);
       if(!_knGlobalChapterUnsubs.has(w.id)){let first=true;const unsub=onSnapshot(query(collection(db,'works',w.id,'chapters'),orderBy('number','asc')),cs=>{
-        cs.docChanges().forEach(change=>{if(change.type!=='added')return;const ch={id:change.doc.id,...change.doc.data()},key=w.id+':'+ch.id;if(first){_knGlobalSeenChapters.add(key);return;}if(_knGlobalSeenChapters.has(key)||ch.releaseStatus==='scheduled')return;_knGlobalSeenChapters.add(key);if(w.authorId!==currentUser?.uid)enqueueV111Notif({id:'all-ch-'+key,kind:'chapter',label:'Pembaruan karya',icon:'fa-book-open',title:w.type==='novel'?'Chapter baru':'Episode baru',body:`${w.title||'Karya'} • ${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}${ch.title?': '+ch.title:''}`,workId:w.id,hash:`reader/${w.id}/${ch.id}`}); window.addKomiGlobalReleaseNotification?.({id:'all-ch-'+key,kind:'chapter',title:w.type==='novel'?'Chapter baru':'Episode baru',body:`${w.title||'Karya'} • ${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}${ch.title?': '+ch.title:''}`,workId:w.id,hash:`reader/${w.id}/${ch.id}`});});first=false;
+        cs.docChanges().forEach(change=>{if(change.type!=='added')return;const ch={id:change.doc.id,...change.doc.data()},key=w.id+':'+ch.id;if(first){_knGlobalSeenChapters.add(key);return;}if(_knGlobalSeenChapters.has(key)||ch.releaseStatus==='scheduled')return;_knGlobalSeenChapters.add(key);if(w.authorId!==currentUser?.uid)enqueueV111Notif({id:'all-ch-'+key,kind:'chapter',label:'Pembaruan karya',icon:'fa-book-open',title:w.type==='novel'?'Chapter baru':'Episode baru',body:`${w.title||'Karya'} • ${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}${ch.title?': '+ch.title:''}`,workId:w.id,hash:`reader/${w.id}/${ch.id}`});});first=false;
       },e=>console.warn('[KomiNovel] Listener chapter global:',e));_knGlobalChapterUnsubs.set(w.id,unsub);}
     }); _knGlobalInitialised=true;
   },e=>console.warn('[KomiNovel] Listener karya global:',e));
@@ -10153,7 +10178,6 @@ window.initGlobalReleaseNotifications = function initGlobalReleaseNotifications(
       <button id="komiFeedbackSend" type="submit"><i class="fab fa-whatsapp mr-1"></i> Lanjutkan ke WhatsApp</button>
     </form>
   </section>
-  <button id="komiFloatToggle" aria-label="Buka asisten Komi" aria-expanded="false"><img src="https://i.ibb.co.com/yFrsGcW7/6dbfb97a-b043-4c31-9483-2fcc3e448826.jpg" alt="Komi"></button>
 </div>
 <script id="komi-floating-script">
 (function(){
@@ -10161,7 +10185,8 @@ window.initGlobalReleaseNotifications = function initGlobalReleaseNotifications(
   let contacts=DEFAULT_CONTACTS.slice();
   const $=id=>document.getElementById(id);
   const panel=$('komiFloatPanel'),toggle=$('komiFloatToggle');
-  if(!panel||!toggle)return;
+  if(!panel)return;
+  if(!toggle){ const close=$('komiFloatClose'); if(close) close.addEventListener('click',()=>{panel.style.display='none';panel.classList.remove('kn-help-panel-open','open');panel.setAttribute('aria-hidden','true');}); return; }
   function normalizeNumber(value){let n=String(value||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);return n;}
   window.getKomiContacts=()=>contacts.map(c=>({...c}));
   function fillContactSelect(select){if(!select)return;select.innerHTML=contacts.map((c,i)=>`<option value="${i}">${c.name.replace(/[<>"&]/g,'')}</option>`).join('');}
@@ -10229,53 +10254,4 @@ window.initGlobalReleaseNotifications = function initGlobalReleaseNotifications(
 #komiFloatToggle:active{cursor:grabbing}
 #komiFloatPanel{max-width:calc(100vw - 28px)}
 </style>
-
-<style id="kominovel-assistant-redesign">
-/* Komi assistant no longer floats/drags around the screen; compact fixed help button */
-#komiFloatRoot{position:fixed!important;right:18px!important;top:calc(122px + env(safe-area-inset-top))!important;left:auto!important;bottom:auto!important;z-index:99990!important;touch-action:auto!important;width:auto!important;height:auto!important}
-#komiFloatToggle{width:auto!important;height:42px!important;min-width:42px!important;padding:0 13px!important;border-radius:13px!important;background:linear-gradient(135deg,#fbbf24,#f59e0b)!important;color:#211405!important;filter:none!important;box-shadow:0 6px 18px #0005!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;font-weight:900!important}
-#komiFloatToggle img{display:none!important}
-#komiFloatToggle:after{content:"Bantuan";font-size:12px;letter-spacing:.1px}
-#komiFloatToggle:before{content:"?";font-size:16px;font-weight:1000}
-#komiFloatPanel{bottom:auto!important;top:calc(100% + 10px)!important;right:0!important;left:auto!important;width:min(360px,calc(100vw - 28px))!important}
-#komiFloatRoot,#komiFloatToggle{user-select:auto!important;-webkit-user-select:auto!important;cursor:pointer!important}
-@media(max-width:520px){#komiFloatRoot{top:calc(116px + env(safe-area-inset-top))!important;right:12px!important}#komiFloatToggle{height:38px!important;padding:0 10px!important}}
-</style>
-
-
-<script id="kominovel-assistant-fixed-v2">
-(function(){
- const root=document.getElementById('komiFloatRoot'),btn=document.getElementById('komiFloatToggle');
- if(!root||!btn)return;
- root.style.left='';root.style.right='18px';root.style.top='122px';root.style.bottom='';
- try{localStorage.removeItem('kominovel_komi_float_position_v1')}catch(e){}
- btn.setAttribute('aria-label','Buka Bantuan KomiNovel');
- btn.innerHTML='';
- btn.addEventListener('click',function(){root.style.left='';root.style.right='18px';root.style.top='122px';root.style.bottom='';});
-})();
-</script>
-
-
-<script id="kominovel-global-release-inbox-v2">
-(function(){
- const KEY='kominovel_global_release_inbox_v2';
- function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
- function save(a){try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,80)))}catch(e){}}
- window.komiGlobalReleaseInbox=load();
- window.addKomiGlobalReleaseNotification=function(item){
-   if(!item||!item.id)return;
-   const arr=load();if(arr.some(x=>x.id===item.id))return;
-   arr.unshift({...item,read:false,localRelease:true,createdAt:Date.now()});save(arr);
-   window.komiGlobalReleaseInbox=arr;
-   // Keep current app's bell badge in sync; global releases do not require following a work.
-   const bell=document.getElementById('v111NotifBtn');
-   if(bell){let badge=bell.querySelector('.notif-badge');if(!badge){badge=document.createElement('span');badge.className='notif-badge';bell.appendChild(badge)}badge.textContent=String(arr.filter(x=>!x.read).length);badge.style.display='flex';}
-   if(typeof showInAppNotif==='function')showInAppNotif({...item,label:item.kind==='chapter'?'Chapter baru':'Karya baru',icon:'fa-book-open'});
- };
- // Hook existing global publisher listener to save every new work/chapter in a local inbox.
- const original=window.initGlobalReleaseNotifications;
- if(typeof original==='function'&&!window.__knReleaseWrapped){window.__knReleaseWrapped=true;window.initGlobalReleaseNotifications=function(){return original.apply(this,arguments)};}
-})();
-</script>
-
 </body>
