@@ -1700,6 +1700,13 @@ html[data-theme="light"] .skel-bar{background:linear-gradient(90deg,#f7e8c8 25%,
 #komiLogoutCancel{background:#303047;color:#e2e8f0;border:1px solid #45455d}#komiLogoutProceed{background:linear-gradient(135deg,#fbbf24,#f97316);color:#241306;box-shadow:0 5px 16px #f59e0b33}
 @keyframes komiConfirmFade{from{opacity:0}to{opacity:1}}@keyframes komiConfirmPop{to{transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#komiLogoutConfirm.show,#komiLogoutCard{animation:none}}
+/* Bantuan Komi dibuka dari menu sebagai dialog, tanpa tombol floating */
+#komiFloatRoot{inset:0!important;right:0!important;bottom:0!important;left:0!important;top:0!important;display:none!important;align-items:center;justify-content:center;padding:16px;background:rgba(5,5,12,.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);z-index:100150!important;pointer-events:auto!important}
+#komiFloatRoot.komi-help-active{display:flex!important}
+#komiFloatToggle{display:none!important}
+#komiFloatPanel{position:relative!important;inset:auto!important;width:min(420px,100%)!important;max-height:min(86vh,720px)!important;transform:translateY(12px) scale(.97);transform-origin:center!important;margin:0!important}
+#komiFloatPanel.open{transform:translateY(0) scale(1)}
+@media(max-width:480px){#komiFloatPanel{width:100%!important;max-height:88dvh!important}}
 </style>
 
 <style id="kn-glass-refresh-v1">
@@ -1738,36 +1745,7 @@ body.kn-reader-page #komiFloatRoot{display:none!important}
 #komiFloatRoot.kn-float-hidden{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transform:translateY(12px) scale(.94)!important}
 @media(prefers-reduced-motion:reduce){#komiFloatRoot,#komiFloatPanel,#bottomNav{transition:none!important}}
 </style>
-<script id="kn-floating-visibility-v1">
-(function(){
-  const root=document.getElementById('komiFloatRoot');
-  if(!root)return;
-  const isReader=()=>/\/reader(?:\/|$)/i.test(location.pathname)||/reader/i.test(location.hash);
-  let hideTimer=0,lastY=window.scrollY||0;
-  function syncRoute(){
-    const reader=isReader();
-    document.body.classList.toggle('kn-reader-page',reader);
-    if(reader){root.classList.remove('kn-float-hidden');}
-    else if((window.scrollY||0)>100){root.classList.add('kn-float-hidden');}
-    else root.classList.remove('kn-float-hidden');
-  }
-  window.addEventListener('scroll',function(){
-    if(isReader())return;
-    const y=window.scrollY||0;
-    if(Math.abs(y-lastY)>2){root.classList.add('kn-float-hidden');}
-    lastY=y;
-    clearTimeout(hideTimer);
-    hideTimer=setTimeout(function(){if(!isReader())root.classList.remove('kn-float-hidden');},650);
-  },{passive:true});
-  window.addEventListener('popstate',syncRoute);
-  window.addEventListener('hashchange',syncRoute);
-  const originalPush=history.pushState;
-  history.pushState=function(){const result=originalPush.apply(this,arguments);setTimeout(syncRoute,0);return result;};
-  const originalReplace=history.replaceState;
-  history.replaceState=function(){const result=originalReplace.apply(this,arguments);setTimeout(syncRoute,0);return result;};
-  syncRoute();
-})();
-</script>
+
 
 </head><body class="min-h-screen">
 
@@ -10193,8 +10171,8 @@ function initGlobalReleaseNotifications(){
     if(rootRect.top < panelHeight + 24){panel.style.top='calc(100% + 10px)';panel.style.bottom='auto';}
     else{panel.style.bottom='calc(100% + 10px)';panel.style.top='auto';}
   }
-  function openPanel(){placePanel();panel.classList.add('open');panel.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');}
-  function closePanel(){panel.classList.remove('open');panel.setAttribute('aria-hidden','true');toggle.setAttribute('aria-expanded','false');}
+  function openPanel(){floatRoot.classList.add('komi-help-active');panel.classList.add('open');panel.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');}
+  function closePanel(){panel.classList.remove('open');panel.setAttribute('aria-hidden','true');toggle.setAttribute('aria-expanded','false');floatRoot.classList.remove('komi-help-active');}
   let suppressNextClick=false,dragState=null;
   const floatRoot=$('komiFloatRoot'),positionKey='kominovel_komi_float_position_v1';
   function clampFloat(x,y){const r=floatRoot.getBoundingClientRect();const w=r.width||86,h=r.height||86;return {x:Math.max(6,Math.min(window.innerWidth-w-6,x)),y:Math.max(6,Math.min(window.innerHeight-h-6,y))};}
@@ -10222,6 +10200,8 @@ function initGlobalReleaseNotifications(){
   toggle.addEventListener('pointerup',finishFloatDrag);
   toggle.addEventListener('pointercancel',finishFloatDrag);
   toggle.addEventListener('click',()=>{if(suppressNextClick){suppressNextClick=false;return;}panel.classList.contains('open')?closePanel():openPanel();});
+  floatRoot.addEventListener('click',e=>{if(e.target===floatRoot)closePanel();});
+  window.openKomiHelp=openPanel;
   window.addEventListener('resize',()=>{const r=floatRoot.getBoundingClientRect();setFloatPosition(r.left,r.top,true);if(panel.classList.contains('open'))placePanel();});
   $('komiFloatClose').addEventListener('click',closePanel);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
@@ -10236,10 +10216,5 @@ function initGlobalReleaseNotifications(){
 <!-- ===== END FLOATING KOMI ASSISTANT ===== -->
 
 
-<style id="komi-float-drag-overrides">
-#komiFloatRoot{right:auto;bottom:auto;left:auto;top:auto;touch-action:none}
-#komiFloatToggle{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
-#komiFloatToggle:active{cursor:grabbing}
-#komiFloatPanel{max-width:calc(100vw - 28px)}
-</style>
+<style id="komi-float-drag-overrides">#komiFloatRoot{touch-action:auto}</style>
 </body>
