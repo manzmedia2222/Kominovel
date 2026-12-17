@@ -1774,7 +1774,7 @@ body.kn-reader-page #komiFloatRoot{display:none!important}
 <div id="app" class="max-w-7xl mx-auto p-3 md:p-4 pb-24">
 <header class="flex justify-between items-center mb-4 md:mb-6 card-bg rounded-2xl p-3 md:p-4 shadow-xl">
 <div class="kn-brand flex items-center gap-2 md:gap-3 cursor-pointer" onclick="navTo('home')">
-<img src="https://i.ibb.co.com/SDTthJ7m/Gemini-Generated-Image-fhupt4fhupt4fhup.jpg" class="w-9 h-9 md:w-10 md:h-10 rounded-xl object-cover border-2 border-amber-500">
+<img decoding="async" loading="lazy" src="https://i.ibb.co.com/SDTthJ7m/Gemini-Generated-Image-fhupt4fhupt4fhup.jpg" class="w-9 h-9 md:w-10 md:h-10 rounded-xl object-cover border-2 border-amber-500">
 <div class="flex flex-col md:flex-row md:items-center md:gap-3">
 <h1 class="text-xl md:text-2xl font-black tracking-tight bg-gradient-to-r from-amber-300 to-orange-500 bg-clip-text text-transparent">KomiNovel</h1>
 </div>
@@ -1787,6 +1787,9 @@ body.kn-reader-page #komiFloatRoot{display:none!important}
 <button type="button" class="kn-topitem kn-topmore" onclick="openMobileNav()" aria-label="Buka menu lengkap"><i class="fas fa-grip"></i> Lainnya</button>
 </nav>
 <div class="flex items-center gap-2">
+<button id="v111NotifBtn" type="button" class="v111-notif-btn" title="Notifikasi" aria-label="Buka notifikasi">
+<i class="fas fa-bell"></i><span id="v111NotifBadge" class="v111-notif-dot hidden">0</span>
+</button>
 <button id="themeToggle" type="button" class="theme-toggle-btn" title="Ganti tema" aria-label="Ganti tema">
 <i id="themeToggleIcon" class="fas fa-sun"></i><span id="themeToggleText">Terang</span>
 </button>
@@ -1856,9 +1859,10 @@ try {
 } catch (e) { db = getFirestore(app); }
 const googleProvider = new GoogleAuthProvider();
 
-const APP_VERSION = '1.18.1';
+const APP_VERSION = '1.19.0';
 const APP_BUILD_ID = 'kn-admin-decoy-20261113';
-const APP_VERSION_NOTES = [
+const APP_VERSION_NOTES = [\n  'v1.20 — Lazy loading + async decoding untuk gambar halaman agar lebih hemat bandwidth; pemuatan cover dan avatar bertahap.',
+  'v1.19 — Lonceng pusat notifikasi, rilis komik/novel dan chapter/episode tersimpan tanpa follow; PNG/WebP upload otomatis dikonversi ke JPG dan fallback gambar gagal dimuat.',
   'v1.18.1 — PEMISAHAN RUTE ADMIN: /admin menjadi halaman peringatan/decoy tanpa login dan tanpa pengalihan; login admin hanya melalui /muan. Menu Promosi, Upload, dan Ultah di panel admin dihapus; peringatan hukum tetap muncul sebelum dashboard dibuka.',
   'v1.17 — PENGUATAN KEAMANAN: login admin wajib melalui Firebase Authentication dan role admin/owner yang sudah ditetapkan di Firestore; sesi admin tidak lagi dipercaya dari localStorage; URL gambar publik divalidasi sebelum ditampilkan.',
   'v1.16 — Narasi TTS otomatis mendeteksi dialog, tanda baca, dan perkiraan emosi; mode baca novel lebih nyaman serta satu link bebas per chapter/episode.',
@@ -2475,7 +2479,7 @@ function parseCategories(c) { if (!c) return []; if (Array.isArray(c)) return c;
 // ============================================================
 // ===== EKSTRAKTOR LINK GAMBAR (ImgBB embed / BBCode / Markdown / link biasa)
 // User boleh paste kode embed ImgBB apa adanya, misalnya:
-//   <a href="https://ibb.co.com/xxxx"><img src="https://i.ibb.co.com/yyyy/nama.png" alt="..." border="0"></a>
+//   <a href="https://ibb.co.com/xxxx"><img decoding="async" loading="lazy" src="https://i.ibb.co.com/yyyy/nama.png" alt="..." border="0"></a>
 // Sistem otomatis hanya mengambil link gambarnya (src), bukan link halaman viewer (href).
 // Bisa banyak sekaligus (dipisah baris/spasi/tanpa pemisah), bisa dicampur dengan link langsung.
 // ============================================================
@@ -2500,7 +2504,7 @@ function analyzeImageInput(input) {
   const urls = [];
   let viewerLinks = 0;
   const TOKEN = new RegExp([
-    '<img\\b(?:"[^"]*"|\'[^\']*\'|[^>"\'])*>',                 // tag <img ...>
+    '<img decoding="async" loading="lazy"\\b(?:"[^"]*"|\'[^\']*\'|[^>"\'])*>',                 // tag <img decoding="async" loading="lazy" ...>
     '\\[img(?:=[^\\]]*)?\\]\\s*([^\\[\\s]+?)\\s*\\[\\/img\\]', // BBCode [img]url[/img]   -> grup 1
     '!\\[[^\\]]*\\]\\(\\s*<?([^)\\s>]+)>?[^)]*\\)',            // Markdown ![alt](url)    -> grup 2
     '<a\\b(?:"[^"]*"|\'[^\']*\'|[^>"\'])*>',                   // tag <a ...>  (dilewati)
@@ -2513,7 +2517,7 @@ function analyzeImageInput(input) {
     const tok = m[0];
     const lower = tok.toLowerCase();
     let handledMdImg = false;
-    if (lower.startsWith('<img')) {
+    if (lower.startsWith('<img decoding="async" loading="lazy"')) {
       const sm = tok.match(/\b(?:data-src|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
       const val = sm ? (sm[1] || sm[2] || sm[3] || '') : '';
       const u = normalizeImgCandidate(val, false);
@@ -2627,7 +2631,7 @@ function setBadge(elId, count) {
 function updateBadges() {
   setBadge('notifBeritaBadge', notifState.berita?.count || 0);
   const totalSite = Number(notifState.berita?.count || 0) + v111NotifItems.filter(n => !n.read).length;
-  setBadge('v111NotifDot', totalSite);
+  setBadge('v111NotifDot', totalSite);\n  setBadge('v111NotifBadge', totalSite);
   const beritaBtn = document.querySelector('[data-nav="berita"]');
   const menuBtn = document.getElementById('bottomMenuBtn');
   if (beritaBtn) beritaBtn.classList.toggle('has-notif', (notifState.berita?.count || 0) > 0);
@@ -3276,7 +3280,7 @@ window.showImgFullscreen = (src, label = '') => {
   overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
   overlay.innerHTML = `
     <button class="img-fullscreen-close" onclick="document.getElementById('imgFsOverlay').remove()"><i class="fas fa-times"></i></button>
-    <img src="${safeImageAttr(src, true)}" alt="Preview" onclick="event.stopPropagation()">
+    <img decoding="async" loading="lazy" src="${safeImageAttr(src, true)}" alt="Preview" onclick="event.stopPropagation()">
     ${label ? `<div class="img-fullscreen-info"><i class="fas fa-image mr-2"></i>${label}</div>` : ''}
   `;
   document.body.appendChild(overlay);
@@ -3586,8 +3590,8 @@ function attachNovelEditor(id, opts) {
   editor.addEventListener('dragstart',e=>{if(e.target?.tagName==='IMG'){selectedImage=e.target;e.dataTransfer.setData('text/plain','novel-image');}});
   editor.addEventListener('dragover',e=>{if(e.target?.tagName==='IMG')e.preventDefault();});
   editor.addEventListener('drop',e=>{if(e.target?.tagName==='IMG' && selectedImage && selectedImage!==e.target){e.preventDefault();const target=e.target;const parent=target.parentNode;parent.insertBefore(selectedImage,target);}});
-  wrap.querySelector('.novel-ed-url').onclick=()=>{const url=prompt('Tempel link gambar (https://...)');if(url && /^https?:\/\//i.test(url)){editor.focus();document.execCommand('insertHTML',false,`<p><img draggable="true" src="${safeImageAttr(url, false)}" style="width:100%;max-width:100%;height:auto;border-radius:12px;display:block;margin:16px auto"></p><p><br></p>`);}};
-  wrap.querySelector('.novel-ed-file').onchange=async e=>{const files=[...(e.target.files||[])];if(!files.length)return;const btn=wrap.querySelector('.novel-ed-file').parentElement;const old=btn.innerHTML;btn.innerHTML='Mengunggah...';btn.style.opacity='.6';try{for(const file of files){const url=await uploadToImgbb(file);if(url){editor.focus();document.execCommand('insertHTML',false,`<p><img draggable="true" src="${safeImageAttr(url, false)}" style="width:100%;max-width:100%;height:auto;border-radius:12px;display:block;margin:16px auto"></p><p><br></p>`);}}showToast('Gambar berhasil ditambahkan');}catch(err){console.error(err);showToast('Gagal mengunggah gambar');}finally{btn.innerHTML=old;btn.style.opacity='1';e.target.value='';}};
+  wrap.querySelector('.novel-ed-url').onclick=()=>{const url=prompt('Tempel link gambar (https://...)');if(url && /^https?:\/\//i.test(url)){editor.focus();document.execCommand('insertHTML',false,`<p><img decoding="async" loading="lazy" draggable="true" src="${safeImageAttr(url, false)}" style="width:100%;max-width:100%;height:auto;border-radius:12px;display:block;margin:16px auto"></p><p><br></p>`);}};
+  wrap.querySelector('.novel-ed-file').onchange=async e=>{const files=[...(e.target.files||[])];if(!files.length)return;const btn=wrap.querySelector('.novel-ed-file').parentElement;const old=btn.innerHTML;btn.innerHTML='Mengunggah...';btn.style.opacity='.6';try{for(const file of files){const url=await uploadToImgbb(file);if(url){editor.focus();document.execCommand('insertHTML',false,`<p><img decoding="async" loading="lazy" draggable="true" src="${safeImageAttr(url, false)}" style="width:100%;max-width:100%;height:auto;border-radius:12px;display:block;margin:16px auto"></p><p><br></p>`);}}showToast('Gambar berhasil ditambahkan');}catch(err){console.error(err);showToast('Gagal mengunggah gambar');}finally{btn.innerHTML=old;btn.style.opacity='1';e.target.value='';}};
 }
 
 async function optimizeImageFile(file) {
@@ -3606,28 +3610,22 @@ async function optimizeImageFile(file) {
   canvas.height = Math.max(1, Math.round(originalH * scale));
   const ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) return file;
-  // PNG/WebP tetap punya alpha; JPEG cocok untuk foto/cover tanpa transparansi.
-  const keepAlpha = file.type.toLowerCase() === 'image/png' || file.type.toLowerCase() === 'image/webp';
+  // Format upload diseragamkan ke JPEG. Alpha PNG/WebP diratakan ke latar gelap.
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#12121f';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  let outputType = keepAlpha ? 'image/webp' : 'image/jpeg';
+  const outputType = 'image/jpeg';
   let blob = null;
-  for (const quality of [0.86, 0.80, 0.74, 0.68]) {
+  for (const quality of [0.84, 0.78, 0.72, 0.66]) {
     blob = await _canvasToBlob(canvas, outputType, quality);
-    if (blob && (blob.size <= IMAGE_TARGET_BYTES || quality === 0.68)) break;
+    if (blob && (blob.size <= IMAGE_TARGET_BYTES || quality === 0.66)) break;
   }
-  // Jika browser tidak mendukung format target, coba JPEG sebagai fallback.
-  if (!blob || !blob.size || (keepAlpha && blob.type !== 'image/webp')) {
-    outputType = 'image/jpeg';
-    for (const quality of [0.84, 0.78, 0.70]) {
-      blob = await _canvasToBlob(canvas, outputType, quality);
-      if (blob && (blob.size <= IMAGE_TARGET_BYTES || quality === 0.70)) break;
-    }
-  }
-  // Jangan mengganti file jika hasilnya tidak lebih kecil secara bermakna.
-  if (!blob || !blob.size || blob.size >= file.size * 0.95) return file;
-  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+  // PNG/WebP selalu dikonversi ke JPG; JPEG lama dipertahankan jika tak lebih ringan.
+  const isPngOrWebp = /image\/(png|webp)/i.test(file.type);
+  if (!blob || !blob.size || (!isPngOrWebp && blob.size >= file.size * 0.95)) return file;
+  const ext = 'jpg';
   const baseName = String(file.name || 'gambar').replace(/\.[^.]+$/, '');
   const optimized = new File([blob], `${baseName}-optimized.${ext}`, { type: blob.type || outputType, lastModified: Date.now() });
   console.info(`[KomiNovel] Gambar dikompres: ${(file.size/1024/1024).toFixed(2)} MB → ${(optimized.size/1024).toFixed(0)} KB`);
@@ -4119,7 +4117,7 @@ function attachCoverHandler(id) {
         window[`_${id}_cover`] = dataUrl;
         preview.innerHTML = `
           <div class="img-preview-wrap">
-            <img src="${safeImageAttr(dataUrl, true)}" class="img-preview" style="width:96px;height:128px" onclick="event.stopPropagation();window.showImgFullscreen('${escAttr(safeImageSource(dataUrl, true))}','Sampul / Cover')">
+            <img decoding="async" loading="lazy" src="${safeImageAttr(dataUrl, true)}" class="img-preview" style="width:96px;height:128px" onclick="event.stopPropagation();window.showImgFullscreen('${escAttr(safeImageSource(dataUrl, true))}','Sampul / Cover')">
             <span class="zoom-badge" onclick="event.stopPropagation();window.showImgFullscreen('${escAttr(safeImageSource(dataUrl, true))}','Sampul / Cover')"><i class="fas fa-expand"></i></span>
           </div>
           <p class="text-xs text-green-400 mt-1">✅ Terupload ke ImgBB • Klik untuk fullscreen</p>
@@ -4135,7 +4133,7 @@ function attachCoverHandler(id) {
       window[`_${id}_cover`] = url;
       preview.innerHTML = `
         <div class="img-preview-wrap">
-          <img src="${safeImageAttr(url, false)}" class="img-preview" style="width:96px;height:128px" onerror="this.src='https://placehold.co/96x128/1a1a2e/64748b?text=Err'" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Sampul / Cover')">
+          <img decoding="async" loading="lazy" src="${safeImageAttr(url, false)}" class="img-preview" style="width:96px;height:128px" onerror="this.src='https://placehold.co/96x128/1a1a2e/64748b?text=Err'" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Sampul / Cover')">
           <span class="zoom-badge" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Sampul / Cover')"><i class="fas fa-expand"></i></span>
         </div>
       `;
@@ -4272,7 +4270,7 @@ function attachMultiImageHandlers(containerId) {
       const wrap = document.createElement('div');
       wrap.className = 'img-preview-wrap' + (mode === 'drag' ? ' no-fullscreen' : '');
       wrap.innerHTML = `
-        <img src="${safeImageAttr(f.preview || f.dataUrl, true)}" class="img-preview" draggable="false" ${mode === 'fullscreen' ? `onclick="event.stopPropagation();window.showImgFullscreen('${escAttr(safeImageSource(f.dataUrl, true))}','Gambar #${i+1} dari ${total}')"` : ''}>
+        <img decoding="async" loading="lazy" src="${safeImageAttr(f.preview || f.dataUrl, true)}" class="img-preview" draggable="false" ${mode === 'fullscreen' ? `onclick="event.stopPropagation();window.showImgFullscreen('${escAttr(safeImageSource(f.dataUrl, true))}','Gambar #${i+1} dari ${total}')"` : ''}>
         <span class="order-num">#${i+1}</span>
         ${mode === 'fullscreen' ? `<span class="zoom-badge" onclick="event.stopPropagation();window.showImgFullscreen('${escAttr(safeImageSource(f.dataUrl, true))}','Gambar #${i+1} dari ${total}')"><i class="fas fa-expand"></i></span>` : ''}
         <span class="remove-btn" onclick="event.stopPropagation();removeImg('${containerId}',${i})">×</span>
@@ -4286,7 +4284,7 @@ function attachMultiImageHandlers(containerId) {
       wrap.className = 'img-preview-wrap' + (mode === 'drag' ? ' no-fullscreen' : '');
       const safeUrl = escAttr(safeImageSource(url));
       wrap.innerHTML = `
-        <img src="${safeImageAttr(url, false)}" class="img-preview" draggable="false" onerror="this.src='https://placehold.co/80x80/1a1a2e/64748b?text=Err'" ${mode === 'fullscreen' ? `onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Gambar #${files.length + i + 1} dari ${total}')"` : ''}>
+        <img decoding="async" loading="lazy" src="${safeImageAttr(url, false)}" class="img-preview" draggable="false" onerror="this.src='https://placehold.co/80x80/1a1a2e/64748b?text=Err'" ${mode === 'fullscreen' ? `onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Gambar #${files.length + i + 1} dari ${total}')"` : ''}>
         <span class="order-num">#${files.length + i + 1}</span>
         ${mode === 'fullscreen' ? `<span class="zoom-badge" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Gambar #${files.length + i + 1} dari ${total}')"><i class="fas fa-expand"></i></span>` : ''}
         <span class="remove-btn" onclick="event.stopPropagation();removeUrl('${containerId}',${i})">×</span>
@@ -4364,7 +4362,7 @@ function attachExistingImagesHandler(cid, images) {
       const wrap = document.createElement('div');
       wrap.className = 'img-preview-wrap' + (mode === 'drag' ? ' no-fullscreen' : '');
       wrap.innerHTML = `
-        <img src="${safeImageAttr(img, false)}" class="img-preview" draggable="false" onerror="this.src='https://placehold.co/80x80/1a1a2e/64748b?text=Err'" ${mode === 'fullscreen' ? `onclick="window.showImgFullscreen('${escAttr(safeImageSource(img))}','Gambar #${i+1}')"` : ''}>
+        <img decoding="async" loading="lazy" src="${safeImageAttr(img, false)}" class="img-preview" draggable="false" onerror="this.src='https://placehold.co/80x80/1a1a2e/64748b?text=Err'" ${mode === 'fullscreen' ? `onclick="window.showImgFullscreen('${escAttr(safeImageSource(img))}','Gambar #${i+1}')"` : ''}>
         <span class="order-num">#${i+1}</span>
         <span class="remove-btn" onclick="event.stopPropagation();window.removeExistingImage('${cid}',${i})">×</span>
       `;
@@ -4539,7 +4537,7 @@ window.openEditWorkModal = async (wid) => {
     const safeUrl = escAttr(safeImageSource(url));
     preview.innerHTML = `
       <div class="img-preview-wrap">
-        <img src="${safeImageAttr(url, false)}" class="img-preview" style="width:96px;height:128px" onerror="this.src='https://placehold.co/96x128/1a1a2e/64748b?text=Err'" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Sampul Baru')">
+        <img decoding="async" loading="lazy" src="${safeImageAttr(url, false)}" class="img-preview" style="width:96px;height:128px" onerror="this.src='https://placehold.co/96x128/1a1a2e/64748b?text=Err'" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Sampul Baru')">
         <span class="zoom-badge" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Sampul Baru')"><i class="fas fa-expand"></i></span>
       </div>
       <p class="text-xs text-green-400 mt-1">✅ Sampul siap</p>`;
@@ -4732,7 +4730,7 @@ function renderReviewReaderModal() {
         <div class="flex items-start gap-3">
           <div class="w-16 h-22 bg-slate-800 rounded-lg overflow-hidden flex-shrink-0 relative">
             ${coverTags(w, 'text-[8px]')}
-            ${w.coverURL ? `<img src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(w.coverURL))}','Sampul: ${escAttr(w.title)}')">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-2xl text-slate-600"></i></div>`}
+            ${w.coverURL ? `<img decoding="async" loading="lazy" src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(w.coverURL))}','Sampul: ${escAttr(w.title)}')">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-2xl text-slate-600"></i></div>`}
           </div>
           <div class="flex-1 min-w-0">
             <h3 class="font-bold text-sm">${escHtml(w.title)}</h3>
@@ -4774,7 +4772,7 @@ function renderReviewReaderModal() {
               ? `<div class="review-empty-hint"><i class="fas fa-images"></i><p class="text-sm">Belum ada gambar untuk ${label} ini.</p></div>`
               : currentImgs.map((img, idx) => `
                   <div class="relative group">
-                    <img src="${safeImageAttr(img, false)}" alt="Gambar ${idx+1}" onerror="this.src='https://placehold.co/800x600/1a1a2e/64748b?text=Gambar+Error'">
+                    <img decoding="async" loading="lazy" src="${safeImageAttr(img, false)}" alt="Gambar ${idx+1}" onerror="this.src='https://placehold.co/800x600/1a1a2e/64748b?text=Gambar+Error'">
                     <span class="absolute top-2 left-2 bg-black/70 text-amber-400 text-xs font-black px-2 py-1 rounded-full">#${idx+1}</span>
                   </div>
                 `).join('')
@@ -4985,7 +4983,7 @@ function renderReviewPanelContent() {
             : imgs.map((img, idx) => `
                 <div class="review-img-thumb ${mode === 'drag' ? 'drag-mode' : mode === 'fullscreen' ? 'fs-mode' : ''}" 
                      data-idx="${idx}" draggable="${mode === 'drag' ? 'true' : 'false'}">
-                  <img src="${safeImageAttr(img, false)}" alt="Gambar ${idx+1}" 
+                  <img decoding="async" loading="lazy" src="${safeImageAttr(img, false)}" alt="Gambar ${idx+1}" 
                        ${mode === 'fullscreen' ? `onclick="event.stopPropagation();window.showImgFullscreen('${escAttr(safeImageSource(img))}','Gambar #${idx+1} dari ${imgs.length}')"` : ''}
                        onerror="this.src='https://placehold.co/70x70/1a1a2e/64748b?text=Err'">
                   <span class="order-num">#${idx+1}</span>
@@ -5857,7 +5855,7 @@ async function renderV111NotificationsPage(container) {
 // ============================================================
 window.__komiSkeleton = function () {
   return `<div class="komi-skel" aria-busy="true">
-    <div id="komiLoadingArt"><img src="https://i.ibb.co.com/Kj2zPfFs/6d66ca26-b9f6-46f4-8ec2-62727a6f0daf.jpg" alt="Komi sedang menunggu halaman dimuat"><div class="komi-loading-ring" aria-label="Memuat"></div><p style="font-size:12px;color:#a1a1aa;font-weight:700">Komi sedang menyiapkan halaman...</p></div>
+    <div id="komiLoadingArt"><img decoding="async" loading="lazy" src="https://i.ibb.co.com/Kj2zPfFs/6d66ca26-b9f6-46f4-8ec2-62727a6f0daf.jpg" alt="Komi sedang menunggu halaman dimuat"><div class="komi-loading-ring" aria-label="Memuat"></div><p style="font-size:12px;color:#a1a1aa;font-weight:700">Komi sedang menyiapkan halaman...</p></div>
     <div class="skel-bar" style="height:22px;width:55%;margin:0 auto 14px"></div>
     <div class="skel-bar" style="height:110px;border-radius:16px;margin-bottom:16px"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px">
@@ -6030,7 +6028,7 @@ async function renderPage() {
 function renderAdminLogin(c) {
   c.innerHTML = `<div class="card-bg rounded-2xl p-6 md:p-8 max-w-md mx-auto card-anim">
     <div class="text-center mb-6">
-      <img src="${safeImageAttr(LOGO_URL, false)}" class="w-20 h-20 mx-auto rounded-2xl mb-3 border-2 border-amber-500">
+      <img decoding="async" loading="lazy" src="${safeImageAttr(LOGO_URL, false)}" class="w-20 h-20 mx-auto rounded-2xl mb-3 border-2 border-amber-500">
       <h2 class="text-2xl font-black">Admin Login</h2><p class="text-xs text-slate-400 mt-2">Gunakan akun Firebase yang sudah diberi role admin atau owner.</p>
     </div>
     <div class="space-y-4">
@@ -6779,14 +6777,15 @@ async function renderHome(container) {
       const photo=a.photo||`https://ui-avatars.com/api/?name=${encodeURIComponent(a.name)}`;
       const badge=getVerifiedBadge(a.followerCount)+getCreatorVerifiedBadge(a,w.type);
       return `<div class="home-hero-slide ${i===heroIndex?'active':''}" data-hero-index="${i}" onclick="navTo('reader/${w.id}')">
-        ${w.coverURL?`<img class="home-hero-cover" decoding="async" src="${safeImageAttr(w.coverURL, false)}" onerror="this.style.display='none'">`:''}
+        ${w.coverURL?`<img loading="lazy" class="home-hero-cover" decoding="async" src="${safeImageAttr(w.coverURL, false)}" onerror="this.style.display='none'">`:''}
         <div class="home-hero-content">
           <span class="home-hero-type">${w.type==='novel'?'Novel':'Komik'}</span>
           <div class="home-hero-title">${escHtml(w.title||'Tanpa Judul')}</div>
           <div class="home-hero-teaser">${escHtml(w.teaser||w.description||'Karya terbaru di KomiNovel')}</div>
           <div class="home-hero-author" onclick="event.stopPropagation();navTo('user/${w.authorId}')">
-            <img src="${safeImageAttr(photo, false)}"><span>${escHtml(a.name)}${badge}</span>
+            <img src="${safeImageAttr(photo, false)}" loading="lazy" decoding="async"><span>${escHtml(a.name)}${badge}</span>
           </div>
+          <div class="mt-3 flex items-center gap-4 text-xs text-slate-300"><span><i class="fas fa-eye text-amber-400 mr-1"></i>${formatCount(w.views||0)} dibaca</span><span><i class="fas fa-heart text-rose-400 mr-1"></i>${formatCount(w.likes||0)} suka</span></div>
         </div>
       </div>`;
     }).join('')+`<button class="home-hero-arrow left" id="heroPrev"><i class="fas fa-chevron-left"></i></button><button class="home-hero-arrow right" id="heroNext"><i class="fas fa-chevron-right"></i></button><div class="home-hero-dots">${candidates.map((_,i)=>`<button class="home-hero-dot ${i===heroIndex?'active':''}" data-hero-dot="${i}"></button>`).join('')}</div>`;
@@ -6990,7 +6989,7 @@ function renderSlideCard(work, idx, newIds = new Set()) {
     <div class="slide-card card-anim ${newClass}" data-work-id="${work.id}" style="${delayStyle}">
       <div class="card-bg hover-lift rounded-2xl overflow-hidden shadow-lg cursor-pointer ${borderClass} h-full" onclick="${isTD ? `showToast('⛔ Karya ini di-takedown')` : `navTo('reader/${work.id}')`}">
         <div class="h-36 md:h-44 bg-slate-800 flex items-center justify-center overflow-hidden relative">
-          ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover ${isTD ? 'grayscale opacity-40' : isNP ? 'grayscale opacity-70' : ''}" onerror="this.style.display='none';">` : `<i class="fas fa-image text-4xl text-slate-600"></i>`}
+          ${work.coverURL ? `<img decoding="async" loading="lazy" src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover ${isTD ? 'grayscale opacity-40' : isNP ? 'grayscale opacity-70' : ''}" onerror="this.style.display='none';">` : `<i class="fas fa-image text-4xl text-slate-600"></i>`}
           ${workStatusBadge(work)}
           ${statusLabel(work.isTamat)}
           ${resumeBadge}
@@ -7009,7 +7008,7 @@ function renderSlideCard(work, idx, newIds = new Set()) {
         <p class="kn-teaser ${work.teaser ? '' : 'kn-teaser-empty'}">${escHtml(work.teaser || 'Belum ada teaser.')}</p>
           <div class="mt-1.5 flex items-center gap-1 text-[10px] text-slate-500">
             <div class="flex items-center gap-1 flex-1 min-w-0 cursor-pointer hover:opacity-80" onclick="event.stopPropagation();navTo('user/${work.authorId}')">
-              <img src="${safeImageAttr(author.photo || 'https://ui-avatars.com/api/?name='+encodeURIComponent(author.name||'U'), false)}" class="w-4 h-4 rounded-full border border-slate-700">
+              <img decoding="async" loading="lazy" src="${safeImageAttr(author.photo || 'https://ui-avatars.com/api/?name='+encodeURIComponent(author.name||'U'), false)}" class="w-4 h-4 rounded-full border border-slate-700">
               <span class="flex items-center min-w-0 hover:text-amber-400"><span class="truncate">${escHtml(author.name || 'Anonim')}</span>${vBadge}</span>
             </div>
             <button class="like-btn ${liked ? 'liked' : 'text-slate-400'}" onclick="event.stopPropagation();toggleWorkLike('${work.id}')" ${isTD ? 'disabled' : ''}>
@@ -7079,7 +7078,7 @@ function renderWorkList(container, works, newIds = new Set(), skipAnim = false) 
     return `
     <div class="card-bg hover-lift rounded-2xl overflow-hidden shadow-lg cursor-pointer ${animClass} ${borderClass} ${newClass}" style="${delayStyle}" onclick="${isTD ? `showToast('⛔ Karya ini di-takedown')` : `navTo('reader/${work.id}')`}">
       <div class="h-40 md:h-48 bg-slate-800 flex items-center justify-center overflow-hidden relative">
-        ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover ${isTD ? 'grayscale opacity-40' : isNP ? 'grayscale opacity-70' : ''}" onerror="this.style.display='none';">` : `<i class="fas fa-image text-5xl text-slate-600"></i>`}
+        ${work.coverURL ? `<img decoding="async" loading="lazy" src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover ${isTD ? 'grayscale opacity-40' : isNP ? 'grayscale opacity-70' : ''}" onerror="this.style.display='none';">` : `<i class="fas fa-image text-5xl text-slate-600"></i>`}
         ${workStatusBadge(work)}
         ${statusLabel(work.isTamat)}
         ${resumeBadge}
@@ -7098,7 +7097,7 @@ function renderWorkList(container, works, newIds = new Set(), skipAnim = false) 
         <p class="kn-teaser ${work.teaser ? '' : 'kn-teaser-empty'}">${escHtml(work.teaser || 'Belum ada teaser.')}</p>
         <div class="mt-2 flex items-center gap-2 text-xs text-slate-500">
           <div class="flex items-center gap-1 flex-1 min-w-0 cursor-pointer hover:opacity-80" onclick="event.stopPropagation();navTo('user/${work.authorId}')">
-            <img src="${safeImageAttr(author.photo || 'https://ui-avatars.com/api/?name='+encodeURIComponent(author.name||'U'), false)}" class="w-5 h-5 rounded-full border border-slate-700">
+            <img decoding="async" loading="lazy" src="${safeImageAttr(author.photo || 'https://ui-avatars.com/api/?name='+encodeURIComponent(author.name||'U'), false)}" class="w-5 h-5 rounded-full border border-slate-700">
             <span class="flex items-center min-w-0 hover:text-amber-400"><span class="truncate">${escHtml(author.name || 'Anonim')}</span>${vBadge}</span>
             ${author.level > 1000 ? '<i class="fas fa-crown text-amber-400 text-[10px] badge-float"></i>' : ''}
           </div>
@@ -7198,7 +7197,7 @@ async function renderBerita(container) {
         <h3 class="font-bold text-lg mt-2">${escHtml(b.title)}</h3>
         <p class="text-xs text-slate-500 mb-2">${fmtDate(b.createdAt)} • oleh ${escHtml(b.authorName || 'Admin')}</p>
         <div class="text-sm text-slate-300 whitespace-pre-wrap">${linkify(b.content || '')}</div>
-        ${b.image ? `<img src="${safeImageAttr(b.image, false)}" class="w-full rounded-lg mt-3 cursor-zoom-in" onclick="window.showImgFullscreen('${escAttr(b.image)}','Berita')">` : ''}
+        ${b.image ? `<img decoding="async" loading="lazy" src="${safeImageAttr(b.image, false)}" class="w-full rounded-lg mt-3 cursor-zoom-in" onclick="window.showImgFullscreen('${escAttr(b.image)}','Berita')">` : ''}
         ${canManage ? `
         <div class="flex gap-2 mt-3 flex-wrap">
           <button class="pinBtn ${b.pinned ? 'bg-yellow-600' : 'bg-slate-700'} text-white px-3 py-1 rounded-lg text-xs font-bold" data-id="${b.id}" data-pinned="${b.pinned || false}">
@@ -7267,7 +7266,7 @@ async function openBeritaModal(id, container) {
       const safeUrl = escAttr(safeImageSource(data.image));
       pv.innerHTML = `
         <div class="img-preview-wrap">
-          <img src="${safeImageAttr(data.image, false)}" class="img-preview" style="width:96px;height:128px" onerror="this.src='https://placehold.co/96x128/1a1a2e/64748b?text=Err'" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Gambar Berita')">
+          <img decoding="async" loading="lazy" src="${safeImageAttr(data.image, false)}" class="img-preview" style="width:96px;height:128px" onerror="this.src='https://placehold.co/96x128/1a1a2e/64748b?text=Err'" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Gambar Berita')">
           <span class="zoom-badge" onclick="event.stopPropagation();window.showImgFullscreen('${safeUrl}','Gambar Berita')"><i class="fas fa-expand"></i></span>
         </div>`;
     }
@@ -7355,7 +7354,7 @@ async function renderFollowersPage(container, uid, mode) {
     const isMe = currentUser && currentUser.uid === m.id;
     const isOwner = hasRole(m, 'owner');
     return `<div class="card-bg rounded-xl p-3 flex items-center gap-3 hover:bg-slate-800 transition cursor-pointer" onclick="navTo('user/${m.id}')">
-      <img src="${safeImageAttr(m.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(m.username||'U'), false)}" class="w-12 h-12 rounded-full border border-slate-700 ${isOwner ? 'owner-shine' : ''}">
+      <img decoding="async" loading="lazy" src="${safeImageAttr(m.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(m.username||'U'), false)}" class="w-12 h-12 rounded-full border border-slate-700 ${isOwner ? 'owner-shine' : ''}">
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1 flex-wrap">
           <p class="font-bold text-sm flex items-center min-w-0"><span class="truncate">${m.username || 'User'}</span>${v}</p>
@@ -7428,7 +7427,7 @@ async function renderTopFollowers(container) {
       const unggulan = u.featuredCreator ? '<span class="unggulan-tag ml-1">⭐ UNGGULAN</span>' : '';
       return `<div class="card-bg hover-lift rounded-2xl p-4 flex items-center gap-4 cursor-pointer card-anim ${u.featuredCreator ? 'unggulan-border' : ''}" style="animation-delay:${i*0.03}s" onclick="navTo('user/${u.id}')">
         <div class="leaderboard-rank ${i < 3 ? rankColors[i] : 'bg-slate-700 text-slate-300'}">${i+1}</div>
-        <img src="${safeImageAttr(u.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(u.username||'U'), false)}" class="w-14 h-14 rounded-full border-2 ${u.featuredCreator ? 'border-amber-400' : isO?'border-red-500':isA?'border-amber-500':'border-slate-700'} ${isO ? 'owner-shine' : ''}">
+        <img decoding="async" loading="lazy" src="${safeImageAttr(u.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(u.username||'U'), false)}" class="w-14 h-14 rounded-full border-2 ${u.featuredCreator ? 'border-amber-400' : isO?'border-red-500':isA?'border-amber-500':'border-slate-700'} ${isO ? 'owner-shine' : ''}">
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-1 flex-wrap">
             <h3 class="font-bold flex items-center min-w-0"><span class="truncate">${u.username || 'User'}</span>${v}</h3>
@@ -7474,12 +7473,12 @@ async function renderPublicProfile(container, uid) {
   }
   container.innerHTML = `
     ${adminIdentityHtml}
-    ${u.bannerURL ? `<div class="rounded-2xl overflow-hidden mb-5" style="height:clamp(120px,24vw,230px)"><img src="${safeImageAttr(u.bannerURL, false)}" alt="Banner akun" style="width:100%;height:100%;object-fit:cover"></div>` : ''}
+    ${u.bannerURL ? `<div class="rounded-2xl overflow-hidden mb-5" style="height:clamp(120px,24vw,230px)"><img decoding="async" loading="lazy" src="${safeImageAttr(u.bannerURL, false)}" alt="Banner akun" style="width:100%;height:100%;object-fit:cover"></div>` : ''}
     <button onclick="history.back()" class="text-amber-400 mb-4 hover:text-amber-300 transition"><i class="fas fa-arrow-left mr-2"></i>Kembali</button>
     <div class="card-bg rounded-2xl p-6 mb-6 card-anim ${u.featuredCreator ? 'unggulan-border' : ''} ${isOwner ? 'owner-shine-card' : ''}">
       <div class="flex flex-col md:flex-row items-center md:items-start gap-4">
         <div class="relative">
-          <img src="${safeImageAttr(u.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(u.username||'U'), false)}" class="w-24 h-24 rounded-full border-4 ${u.featuredCreator ? 'border-amber-400' : golden ? 'border-amber-400' : 'border-slate-600'} ${isOwner ? 'owner-shine' : ''}">
+          <img decoding="async" loading="lazy" src="${safeImageAttr(u.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(u.username||'U'), false)}" class="w-24 h-24 rounded-full border-4 ${u.featuredCreator ? 'border-amber-400' : golden ? 'border-amber-400' : 'border-slate-600'} ${isOwner ? 'owner-shine' : ''}">
           ${u.featuredCreator ? '<i class="fas fa-crown absolute -top-2 -right-2 text-amber-400 text-2xl badge-float"></i>' : ''}
         </div>
         <div class="flex-1 text-center md:text-left">
@@ -7545,7 +7544,7 @@ function nonpublishBanner(work) {
       <div class="flex flex-col md:flex-row gap-4 max-w-2xl mx-auto mt-6">
         <div class="w-full md:w-40 h-56 bg-slate-800 rounded-xl overflow-hidden flex-shrink-0 mx-auto relative">
           ${coverTags(work)}
-          ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover grayscale opacity-70">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-4xl text-slate-600"></i></div>`}
+          ${work.coverURL ? `<img decoding="async" loading="lazy" src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover grayscale opacity-70">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-4xl text-slate-600"></i></div>`}
         </div>
         <div class="flex-1 text-left">
           <h3 class="text-xl font-bold">${escHtml(work.title || '')}</h3>
@@ -7555,7 +7554,7 @@ function nonpublishBanner(work) {
             ${parseCategories(work.category).map(c => `<span class="bg-slate-700 px-2 py-0.5 rounded-full text-xs">${escHtml(c)}</span>`).join('')}
           </div>
           <div class="mt-3 flex items-center gap-2 cursor-pointer hover:opacity-80" onclick="navTo('user/${work.authorId}')">
-            <img src="${safeImageAttr(work.authorPhotoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(work.authorName||'U'), false)}" class="w-8 h-8 rounded-full border border-slate-700">
+            <img decoding="async" loading="lazy" src="${safeImageAttr(work.authorPhotoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(work.authorName||'U'), false)}" class="w-8 h-8 rounded-full border border-slate-700">
             <span class="text-sm text-amber-400">${escHtml(work.authorName || 'Anonim')}</span>
           </div>
         </div>
@@ -7623,7 +7622,7 @@ async function renderReleaseSchedule(container) {
     const worksSnap=await getDocs(collection(db,'works')); const items=[];
     for(const wd of worksSnap.docs){const w={id:wd.id,...wd.data()}; if(isTakedown(w)) continue; if(isNonPublish(w) && !(currentUser && (currentUser.uid===w.authorId || isAdminUser(userProfile)))) continue; const cs=await getDocs(collection(db,'works',w.id,'chapters')); cs.forEach(cd=>{const ch={id:cd.id,...cd.data()};const dt=ch.releaseAt?.toDate?ch.releaseAt.toDate():(ch.releaseAt?new Date(ch.releaseAt):null);if(dt && dt.getTime()>Date.now() && ch.releaseStatus!=='published' && (!isNonPublish(w) || (currentUser && (currentUser.uid===w.authorId || isAdminUser(userProfile)))))items.push({w,ch,dt});});}
     items.sort((a,b)=>a.dt-b.dt);
-    list.innerHTML=items.length?items.map(({w,ch,dt})=>`<div class="card-bg rounded-xl p-4 flex gap-3 items-center"><img src="${safeImageAttr(w.coverURL||'', false)}" class="w-14 h-20 object-cover rounded-lg" onerror="this.style.display='none'"><div class="min-w-0 flex-1"><p class="font-bold truncate">${escHtml(w.title||'Tanpa judul')}</p><p class="text-sm text-slate-400">${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}: ${escHtml(ch.title||'Tanpa judul')}</p><p class="text-xs text-amber-400 mt-1"><i class="far fa-clock mr-1"></i>${dt.toLocaleString('id-ID')}</p></div><span class="text-[10px] px-2 py-1 rounded bg-amber-500/15 text-amber-300">Terjadwal</span></div>`).join(''):'<div class="card-bg rounded-xl p-6 text-center"><i class="fas fa-calendar-check text-3xl text-slate-500 mb-3"></i><p class="font-semibold text-slate-200">Belum Ada Komik atau Novel yang Akan Rilis</p><p class="text-sm text-slate-400 mt-1">Saat ini belum ada chapter atau episode yang memiliki jadwal rilis. Silakan periksa kembali nanti.</p></div>';
+    list.innerHTML=items.length?items.map(({w,ch,dt})=>`<div class="card-bg rounded-xl p-4 flex gap-3 items-center"><img decoding="async" loading="lazy" src="${safeImageAttr(w.coverURL||'', false)}" class="w-14 h-20 object-cover rounded-lg" onerror="this.style.display='none'"><div class="min-w-0 flex-1"><p class="font-bold truncate">${escHtml(w.title||'Tanpa judul')}</p><p class="text-sm text-slate-400">${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}: ${escHtml(ch.title||'Tanpa judul')}</p><p class="text-xs text-amber-400 mt-1"><i class="far fa-clock mr-1"></i>${dt.toLocaleString('id-ID')}</p></div><span class="text-[10px] px-2 py-1 rounded bg-amber-500/15 text-amber-300">Terjadwal</span></div>`).join(''):'<div class="card-bg rounded-xl p-6 text-center"><i class="fas fa-calendar-check text-3xl text-slate-500 mb-3"></i><p class="font-semibold text-slate-200">Belum Ada Komik atau Novel yang Akan Rilis</p><p class="text-sm text-slate-400 mt-1">Saat ini belum ada chapter atau episode yang memiliki jadwal rilis. Silakan periksa kembali nanti.</p></div>';
   } catch(e){console.error(e);list.innerHTML='<p class="text-red-400">Jadwal belum dapat dimuat.</p>';}
 }
 
@@ -7804,11 +7803,11 @@ async function renderReader(container, novelId, chapterId = null) {
           <button id="readerLikeBtn" class="text-sm font-bold px-4 py-2 rounded-full transition ${isLiked ? 'bg-red-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}"><i class="fas fa-heart mr-1"></i><span id="readerLikeCount" data-val="${work.likes || 0}">${formatCount(work.likes || 0)}</span></button>
         </div>
       </div>
-      <div class="reader-header mb-4 rounded-2xl overflow-hidden" style="height:clamp(110px,22vw,220px);background:#171727;"><img src="${safeImageAttr(work.bannerURL || work.coverURL || '', false)}" alt="Banner ${escAttr(work.title || '')}" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.style.display='none'"></div>
+      <div class="reader-header mb-4 rounded-2xl overflow-hidden" style="height:clamp(110px,22vw,220px);background:#171727;"><img decoding="async" loading="lazy" src="${safeImageAttr(work.bannerURL || work.coverURL || '', false)}" alt="Banner ${escAttr(work.title || '')}" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.style.display='none'"></div>
       <div class="reader-header card-bg rounded-2xl p-4 md:p-6 mb-6 ${work.isTamat ? 'tamat-border' : 'berlanjut-border'} ${isUnggulanAuthor ? 'unggulan-border' : ''}">
         <div class="flex flex-col md:flex-row gap-4 md:gap-6">
           <div class="w-full md:w-48 h-64 bg-slate-800 rounded-xl overflow-hidden flex-shrink-0 relative">
-            ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(work.coverURL))}','Sampul: ${escAttr(work.title)}')" onerror="this.style.display='none';">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-5xl text-slate-600"></i></div>`}
+            ${work.coverURL ? `<img decoding="async" loading="lazy" src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(work.coverURL))}','Sampul: ${escAttr(work.title)}')" onerror="this.style.display='none';">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-5xl text-slate-600"></i></div>`}
             ${statusLabel(work.isTamat)}
             ${coverTags(work, 'text-xs')}
           </div>
@@ -7824,7 +7823,7 @@ async function renderReader(container, novelId, chapterId = null) {
             <p class="text-slate-400 mt-2 text-sm">${escHtml(work.description || '')}</p>
             <div class="flex items-center gap-3 mt-3 text-sm flex-wrap">${cats.map(c => `<span class="bg-slate-700 px-3 py-1 rounded-full text-xs">${escHtml(c)}</span>`).join('')}</div>
             <div class="mt-3 flex items-center gap-2 cursor-pointer hover:opacity-80" onclick="navTo('user/${work.authorId}')">
-              <img src="${safeImageAttr(work.authorPhotoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(work.authorName||'U'), false)}" class="w-8 h-8 rounded-full border border-slate-700">
+              <img decoding="async" loading="lazy" src="${safeImageAttr(work.authorPhotoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(work.authorName||'U'), false)}" class="w-8 h-8 rounded-full border border-slate-700">
               <span class="text-sm text-amber-400 hover:underline">${escHtml(work.authorName || 'Anonim')}${vBadge}</span>
               ${work.authorLevel > 1000 ? '<i class="fas fa-crown text-amber-400 badge-float"></i>' : ''}
             </div>
@@ -7899,7 +7898,7 @@ async function renderReader(container, novelId, chapterId = null) {
                   <button type="button" id="readerNoteToggle"><i class="fas fa-sticky-note"></i> Catatan pribadi</button>
                   <div id="readerNotePanel" hidden><textarea id="readerNoteInput" rows="3" placeholder="Tulis catatanmu untuk chapter ini..."></textarea><div class="novel-note-footer"><span>Catatan tersimpan di perangkat ini</span><button type="button" id="readerNoteSave">Simpan catatan</button></div></div>
                 </div>`;
-              })() : `<div class="komik-mode-switch"><button type="button" data-komik-mode="scroll"><i class="fas fa-arrows-alt-v mr-1"></i>Mode Scroll</button><button type="button" data-komik-mode="geser"><i class="fas fa-book-open mr-1"></i>Mode Manga</button></div><div class="reader-images grid grid-cols-1 gap-4">${(currentChapter.images || []).map(img => `<img src="${safeImageAttr(img, false)}" class="w-full rounded-lg hover:shadow-2xl transition cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(img))}','${escAttr(currentChapter.title || chapterLabel + ' ' + currentChapter.number)}')">`).join('')}</div><div class="komik-pager" hidden><button type="button" data-page="next">‹ Lanjut</button><span class="komik-page-count"></span><button type="button" data-page="prev">Balik ›</button></div>`}
+              })() : `<div class="komik-mode-switch"><button type="button" data-komik-mode="scroll"><i class="fas fa-arrows-alt-v mr-1"></i>Mode Scroll</button><button type="button" data-komik-mode="geser"><i class="fas fa-book-open mr-1"></i>Mode Manga</button></div><div class="reader-images grid grid-cols-1 gap-4">${(currentChapter.images || []).map(img => `<img decoding="async" loading="lazy" src="${safeImageAttr(img, false)}" class="w-full rounded-lg hover:shadow-2xl transition cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(img))}','${escAttr(currentChapter.title || chapterLabel + ' ' + currentChapter.number)}')">`).join('')}</div><div class="komik-pager" hidden><button type="button" data-page="next">‹ Lanjut</button><span class="komik-page-count"></span><button type="button" data-page="prev">Balik ›</button></div>`}
             ` : '<p class="text-slate-400">Pilih chapter.</p>'}
           </div>
           ${currentChapter ? (() => {
@@ -8225,7 +8224,7 @@ async function renderReader(container, novelId, chapterId = null) {
           const uPhoto = u.photoURL || r.photoURL || '';
           const vB = getVerifiedBadge(u.followerCount || 0) + getCreatorVerifiedBadge(u);
           return `<div class="rating-display user-rating" title="${un} kasih ${r.rating} bintang">
-            <img src="${safeImageAttr(uPhoto || 'https://ui-avatars.com/api/?name='+encodeURIComponent(un), false)}" class="w-4 h-4 rounded-full">
+            <img decoding="async" loading="lazy" src="${safeImageAttr(uPhoto || 'https://ui-avatars.com/api/?name='+encodeURIComponent(un), false)}" class="w-4 h-4 rounded-full">
             <span class="text-xs text-slate-300">${un}${vB}</span>
             ${getRoleTagsForUid(r.userId, u)}
             <span class="text-amber-400 font-bold">${r.rating}★</span>
@@ -8266,7 +8265,7 @@ async function renderReader(container, novelId, chapterId = null) {
       const avatarSize = depth ? 'w-6 h-6' : 'w-8 h-8';
       return `<div class="comment-card rounded-xl p-3 card-anim" data-commentid="${c.id}" style="${depth ? 'margin-left:12px;margin-top:8px;border-left:2px solid rgba(251,191,36,.55)' : ''}">
         <div class="flex items-start gap-2">
-          <img src="${safeImageAttr(c.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(c.username||'U'), false)}" class="${avatarSize} rounded-full cursor-pointer hover:scale-110 transition" onclick="navTo('user/${c.userId}')">
+          <img decoding="async" loading="lazy" src="${safeImageAttr(c.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(c.username||'U'), false)}" class="${avatarSize} rounded-full cursor-pointer hover:scale-110 transition" onclick="navTo('user/${c.userId}')">
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 text-xs mb-1 flex-wrap">
               <span class="${isGolden(c.userLevel) ? 'gold-glow font-bold' : 'text-slate-300 font-semibold'} cursor-pointer" onclick="navTo('user/${c.userId}')">${c.username || 'Anonim'}${vB}</span>
@@ -8500,7 +8499,7 @@ async function renderLeaderboard(container) {
   list.innerHTML = works.map((w,i) => `
     <div class="card-bg hover-lift rounded-2xl p-4 flex items-center gap-4 cursor-pointer card-anim ${isUnggulan(w) ? 'unggulan-border' : ''}" style="animation-delay:${i*0.05}s" onclick="navTo('reader/${w.id}')">
       <div class="leaderboard-rank ${i < 3 ? rankColors[i] : 'bg-slate-700 text-slate-300'}">${i+1}</div>
-      <div class="w-16 h-20 bg-slate-800 rounded-lg overflow-hidden">${w.coverURL ? `<img src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover">` : ''}</div>
+      <div class="w-16 h-20 bg-slate-800 rounded-lg overflow-hidden">${w.coverURL ? `<img decoding="async" loading="lazy" src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover">` : ''}</div>
       <div class="flex-1 min-w-0"><h3 class="font-bold truncate">${escHtml(w.title || '')}${isUnggulan(w) ? ' ⭐' : ''}</h3><p class="text-xs text-slate-400 line-clamp-2">${escHtml(w.teaser || '')}</p>
         <div class="flex gap-3 mt-1 text-[10px] text-slate-400">
           <span><i class="fas fa-eye text-amber-400"></i> ${formatCount(w.views || 0)}</span>
@@ -8518,7 +8517,7 @@ async function renderKritikSaran(container) {
   container.innerHTML = `
     <div class="card-bg rounded-2xl p-6 md:p-8 max-w-2xl mx-auto card-anim">
       <div class="text-center mb-6">
-        <img src="${safeImageAttr(LOGO_URL, false)}" class="w-16 h-16 mx-auto rounded-xl mb-3 border-2 border-amber-500">
+        <img decoding="async" loading="lazy" src="${safeImageAttr(LOGO_URL, false)}" class="w-16 h-16 mx-auto rounded-xl mb-3 border-2 border-amber-500">
         <h2 class="text-2xl font-black">Kritik & Saran</h2>
       </div>
       <div class="space-y-4">
@@ -8555,7 +8554,7 @@ async function renderKritikSaran(container) {
 async function renderProfil(container) {
   if (!currentUser || !userProfile) {
     container.innerHTML = `<div class="card-bg rounded-2xl p-8 text-center max-w-md mx-auto card-anim">
-      <img src="${safeImageAttr(LOGO_URL, false)}" class="w-20 h-20 mx-auto rounded-2xl mb-4 border-2 border-amber-500">
+      <img decoding="async" loading="lazy" src="${safeImageAttr(LOGO_URL, false)}" class="w-20 h-20 mx-auto rounded-2xl mb-4 border-2 border-amber-500">
       <h2 class="text-xl font-bold mb-4">Masuk KomiNovel</h2>
       <div class="flex flex-col gap-3">
         <button id="loginGoogle" class="bg-white text-black font-bold py-3 rounded-full hover:scale-105 transition"><i class="fab fa-google mr-2"></i>Google</button>
@@ -8587,7 +8586,7 @@ async function renderProfil(container) {
     <div class="card-bg rounded-2xl p-6 max-w-2xl mx-auto card-anim ${userProfile.featuredCreator ? 'unggulan-border' : ''} ${isOwner ? 'owner-shine-card' : ''}">
       <div class="flex flex-col items-center text-center">
         <div class="relative">
-          <img src="${safeImageAttr(userProfile.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(userProfile.username||'U'), false)}" class="w-24 h-24 rounded-full border-4 ${userProfile.featuredCreator ? 'border-amber-400' : golden ? 'border-amber-400' : 'border-slate-600'} ${isOwner ? 'owner-shine' : ''}">
+          <img decoding="async" loading="lazy" src="${safeImageAttr(userProfile.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(userProfile.username||'U'), false)}" class="w-24 h-24 rounded-full border-4 ${userProfile.featuredCreator ? 'border-amber-400' : golden ? 'border-amber-400' : 'border-slate-600'} ${isOwner ? 'owner-shine' : ''}">
           ${golden || userProfile.featuredCreator ? '<i class="fas fa-crown absolute -top-2 -right-2 text-amber-400 text-2xl badge-float"></i>' : ''}
         </div>
         <h2 class="text-2xl font-black mt-3 ${golden || userProfile.featuredCreator ? 'gold-glow' : ''}">${userProfile.username || 'User'}${verified}</h2>
@@ -8611,7 +8610,7 @@ async function renderProfil(container) {
         <div class="rounded-2xl border border-slate-700 bg-slate-900/40 p-4">
           <label class="block text-sm font-bold mb-2"><i class="fas fa-camera text-amber-400 mr-2"></i>Foto Profil</label>
           <div class="flex items-center gap-4">
-            <img id="profilePhotoPreview" src="${safeImageAttr(userProfile.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(userProfile.username||'U'), false)}" class="w-16 h-16 rounded-full object-cover border-2 border-amber-500">
+            <img decoding="async" loading="lazy" id="profilePhotoPreview" src="${safeImageAttr(userProfile.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(userProfile.username||'U'), false)}" class="w-16 h-16 rounded-full object-cover border-2 border-amber-500">
             <div class="flex-1">
               <input id="profilePhotoInput" type="file" accept="image/*" class="w-full text-xs text-slate-400">
               <p class="text-[11px] text-slate-500 mt-1">Foto ini hanya mengubah foto profil KomiNovel. Foto akun Google tetap tidak berubah.</p>
@@ -8913,7 +8912,7 @@ async function renderCreatorDashboard(container) {
       const borderClass = isTD ? 'takedown-border' : isNP ? 'nonpublish-border' : isUN ? 'unggulan-border' : (w.isTamat ? 'tamat-border' : 'berlanjut-border');
       return `<div class="comment-card rounded-xl p-4 card-anim ${borderClass}">
         <div class="flex items-center gap-3 mb-3">
-          <div class="w-14 h-20 bg-slate-800 rounded-lg overflow-hidden relative">${w.coverURL ? `<img src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover ${isTD || isNP ? 'grayscale' : ''}">` : ''}${workStatusBadge(w)}${statusLabel(w.isTamat)}</div>
+          <div class="w-14 h-20 bg-slate-800 rounded-lg overflow-hidden relative">${w.coverURL ? `<img decoding="async" loading="lazy" src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover ${isTD || isNP ? 'grayscale' : ''}">` : ''}${workStatusBadge(w)}${statusLabel(w.isTamat)}</div>
           <div class="flex-1 min-w-0">
             <h4 class="font-bold truncate ${isTD ? 'line-through text-slate-500' : ''}">${escHtml(w.title || '')}</h4>
             <p class="text-xs text-slate-400">${w.chapters.length} ${lbl}${wGroups.length ? ' • ' + wGroups.length + ' ' + gl : ''}</p>
@@ -9288,7 +9287,7 @@ async function renderAdminPanel(container) {
           const isOwnerRole = roles.includes('owner');
           return `<div class="card-bg rounded-xl p-3 user-row card-anim ${isFeatured ? 'unggulan-border' : ''} ${isOwnerRole ? 'owner-shine-card' : ''}" data-username="${escHtml((u.username || '').toLowerCase())} ${escHtml(String(u.id || '').toLowerCase())}">
             <div class="flex items-center gap-2 mb-2">
-              <img src="${safeImageAttr(u.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(u.username || 'U'), false)}" class="w-10 h-10 rounded-full ${isFeatured ? 'border-2 border-amber-400' : ''} ${isOwnerRole ? 'owner-shine' : ''}">
+              <img decoding="async" loading="lazy" src="${safeImageAttr(u.photoURL || 'https://ui-avatars.com/api/?name='+encodeURIComponent(u.username || 'U'), false)}" class="w-10 h-10 rounded-full ${isFeatured ? 'border-2 border-amber-400' : ''} ${isOwnerRole ? 'owner-shine' : ''}">
               <div class="flex-1 min-w-0"><p class="font-semibold text-sm">${escHtml(u.username || 'User')}${getVerifiedBadge(u.followerCount || 0)}${getCreatorVerifiedBadge(u)}</p><p class="text-xs text-slate-400">${escHtml(u.email || 'Guest')} • Lv.${u.level || 1} • ${formatCount(u.followerCount || 0)} followers</p><div class="mt-1 flex flex-wrap items-center gap-2"><span class="text-[11px] text-amber-400"><i class="fas fa-fingerprint mr-1"></i>ID Pengguna:</span><code class="text-[11px] text-slate-300 break-all select-all">${escHtml(u.id)}</code><button type="button" class="admin-copy-uid text-[11px] text-amber-400 hover:text-amber-300 underline" data-uid="${escAttr(u.id)}">Salin ID</button></div></div>
               ${isFeatured ? '<span class="unggulan-tag">⭐</span>' : ''}
               <button class="ban-btn ${isBanned(u) ? 'bg-green-600' : 'bg-red-600'} text-white px-3 py-1 rounded-lg text-xs font-bold hover:scale-105 transition" data-uid="${u.id}" data-banned="${isBanned(u)}" data-name="${escHtml(u.username || 'User')}">${isBanned(u) ? 'Unban' : 'Ban'}</button>
@@ -9385,7 +9384,7 @@ async function renderAdminPanel(container) {
         const reports = (w.reports || []).length;
         return `<div class="card-bg rounded-xl p-3 card-anim ${isTD ? 'takedown-border' : isNP ? 'nonpublish-border' : isUN ? 'unggulan-border' : ''}">
           <div class="flex items-center gap-3">
-            <div class="w-12 h-16 bg-slate-800 rounded overflow-hidden flex-shrink-0">${w.coverURL ? `<img src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover ${isTD || isNP ? 'grayscale' : ''}">` : ''}</div>
+            <div class="w-12 h-16 bg-slate-800 rounded overflow-hidden flex-shrink-0">${w.coverURL ? `<img decoding="async" loading="lazy" src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover ${isTD || isNP ? 'grayscale' : ''}">` : ''}</div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <h4 class="font-bold text-sm truncate ${isTD ? 'line-through text-slate-500' : ''}">${escHtml(w.title || '')}</h4>
@@ -9522,7 +9521,7 @@ async function renderAdminPanel(container) {
       const isTD = isTakedown(w);
       return `<div class="card-bg rounded-xl p-3 card-anim ${isTD ? 'takedown-border' : reports >= 7 ? 'tamat-border' : reports >= 4 ? 'unggulan-border' : ''}">
         <div class="flex items-center gap-3">
-          <div class="w-12 h-16 bg-slate-800 rounded overflow-hidden flex-shrink-0">${w.coverURL ? `<img src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover">` : ''}</div>
+          <div class="w-12 h-16 bg-slate-800 rounded overflow-hidden flex-shrink-0">${w.coverURL ? `<img decoding="async" loading="lazy" src="${safeImageAttr(w.coverURL, false)}" class="w-full h-full object-cover">` : ''}</div>
           <div class="flex-1 min-w-0">
             <h4 class="font-bold text-sm truncate">${escHtml(w.title || '')}</h4>
             <p class="text-xs text-slate-400">oleh ${escHtml(w.authorName || 'Anonim')}</p>
@@ -9943,7 +9942,7 @@ function handleAuthClick() {
   else {
     const m = document.getElementById('modalContainer');
     const c = document.getElementById('modalContent');
-    c.innerHTML = `<div class="text-center mb-4"><img src="${safeImageAttr(LOGO_URL, false)}" class="w-20 h-20 mx-auto rounded-2xl mb-3 border-2 border-amber-500"><h3 class="text-xl font-bold">Masuk</h3></div>
+    c.innerHTML = `<div class="text-center mb-4"><img decoding="async" loading="lazy" src="${safeImageAttr(LOGO_URL, false)}" class="w-20 h-20 mx-auto rounded-2xl mb-3 border-2 border-amber-500"><h3 class="text-xl font-bold">Masuk</h3></div>
       <div class="flex flex-col gap-3">
         <button id="mg" class="bg-white text-black font-bold py-3 rounded-full hover:scale-105 transition"><i class="fab fa-google mr-2"></i>Google</button>
         <button id="mgu" class="bg-slate-700 text-slate-300 font-bold py-2 rounded-full text-xs">Guest</button>
@@ -9995,14 +9994,32 @@ document.addEventListener('visibilitychange', () => {
 
 let _knGlobalWorksUnsub=null; const _knGlobalChapterUnsubs=new Map();
 const _knGlobalSeenWorks=new Set(), _knGlobalSeenChapters=new Set(); let _knGlobalInitialised=false;
+async function persistGlobalReleaseNotif(item){
+  // Simpan ke pusat notifikasi UID aktif; tidak memakai daftar followers.
+  if(!currentUser||!item||!item.id)return;
+  try{
+    await setDoc(doc(db,'notifications',String(item.id)),{
+      recipientId:currentUser.uid,toUid:currentUser.uid,userId:currentUser.uid,
+      type:item.kind==='chapter'?'new_chapter':'new_work',kind:item.kind,
+      workId:item.workId||'',hash:item.hash||'',title:item.title||'Update KomiNovel',
+      body:item.body||'',read:false,createdAt:serverTimestamp(),source:'global_release'
+    },{merge:true});
+  }catch(e){console.warn('[KomiNovel] Simpan notif rilis global:',e.message);}
+}
 function initGlobalReleaseNotifications(){
   if(_knGlobalWorksUnsub)return;
   _knGlobalWorksUnsub=onSnapshot(query(collection(db,'works'),where('status','==','publish')),snap=>{
     snap.forEach(wd=>{const w={id:wd.id,...wd.data()};
-      if(_knGlobalInitialised&&!_knGlobalSeenWorks.has(w.id)&&w.authorId!==currentUser?.uid) enqueueV111Notif({id:'all-work-'+w.id,kind:'work',label:'Karya baru',icon:'fa-book-open',title:'Karya baru di KomiNovel',body:`${w.type==='novel'?'Novel':'Komik'} baru: ${w.title||'Tanpa judul'}`,workId:w.id});
+      if(_knGlobalInitialised&&!_knGlobalSeenWorks.has(w.id)&&w.authorId!==currentUser?.uid){
+        const n={id:'global-work-'+w.id,kind:'work',label:'Karya baru',icon:'fa-book-open',title:'Karya baru di KomiNovel',body:`${w.type==='novel'?'Novel':'Komik'} baru: ${w.title||'Tanpa judul'}`,workId:w.id};
+        persistGlobalReleaseNotif(n); enqueueV111Notif(n);
+      }
       _knGlobalSeenWorks.add(w.id);
       if(!_knGlobalChapterUnsubs.has(w.id)){let first=true;const unsub=onSnapshot(query(collection(db,'works',w.id,'chapters'),orderBy('number','asc')),cs=>{
-        cs.docChanges().forEach(change=>{if(change.type!=='added')return;const ch={id:change.doc.id,...change.doc.data()},key=w.id+':'+ch.id;if(first){_knGlobalSeenChapters.add(key);return;}if(_knGlobalSeenChapters.has(key)||ch.releaseStatus==='scheduled')return;_knGlobalSeenChapters.add(key);if(w.authorId!==currentUser?.uid)enqueueV111Notif({id:'all-ch-'+key,kind:'chapter',label:'Pembaruan karya',icon:'fa-book-open',title:w.type==='novel'?'Chapter baru':'Episode baru',body:`${w.title||'Karya'} • ${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}${ch.title?': '+ch.title:''}`,workId:w.id,hash:`reader/${w.id}/${ch.id}`});});first=false;
+        cs.docChanges().forEach(change=>{if(change.type!=='added')return;const ch={id:change.doc.id,...change.doc.data()},key=w.id+':'+ch.id;if(first){_knGlobalSeenChapters.add(key);return;}if(_knGlobalSeenChapters.has(key)||ch.releaseStatus==='scheduled')return;_knGlobalSeenChapters.add(key);if(w.authorId!==currentUser?.uid){
+          const n={id:'global-ch-'+key,kind:'chapter',label:'Pembaruan karya',icon:'fa-book-open',title:w.type==='novel'?'Chapter baru':'Episode baru',body:`${w.title||'Karya'} • ${w.type==='novel'?'Chapter':'Episode'} ${ch.number||''}${ch.title?': '+ch.title:''}`,workId:w.id,hash:`reader/${w.id}/${ch.id}`};
+          persistGlobalReleaseNotif(n); enqueueV111Notif(n);
+        }});first=false;
       },e=>console.warn('[KomiNovel] Listener chapter global:',e));_knGlobalChapterUnsubs.set(w.id,unsub);}
     }); _knGlobalInitialised=true;
   },e=>console.warn('[KomiNovel] Listener karya global:',e));
@@ -10085,7 +10102,7 @@ function initGlobalReleaseNotifications(){
 <div id="mascotPopupOverlay" role="dialog" aria-modal="true" aria-label="Maskot KomiNovel">
   <div id="mascotPopupCard">
     <button id="mascotPopupClose" type="button" aria-label="Tutup">&times;</button>
-    <img src="https://i.ibb.co.com/cSCZLDtg/Maskot-Rubah-Menyapa-di-Komi-Novel.png" alt="Maskot Rubah menyapa di KomiNovel" decoding="async">
+    <img loading="lazy" src="https://i.ibb.co.com/cSCZLDtg/Maskot-Rubah-Menyapa-di-Komi-Novel.png" alt="Maskot Rubah menyapa di KomiNovel" decoding="async">
   </div>
 </div>
 <script>
@@ -10135,7 +10152,7 @@ function initGlobalReleaseNotifications(){
 <div id="komiFloatRoot">
   <section id="komiFloatPanel" aria-label="Asisten KomiNovel" aria-hidden="true">
     <div class="komi-float-head">
-      <img src="https://i.ibb.co.com/yFrsGcW7/6dbfb97a-b043-4c31-9483-2fcc3e448826.jpg" alt="Komi">
+      <img decoding="async" loading="lazy" src="https://i.ibb.co.com/yFrsGcW7/6dbfb97a-b043-4c31-9483-2fcc3e448826.jpg" alt="Komi">
       <div><b style="font-size:16px">Halo, aku Komi!</b><p style="font-size:11px;color:#a1a1aa;margin-top:3px">Asisten kecil KomiNovel 🦊</p></div>
       <button class="komi-float-close" id="komiFloatClose" aria-label="Tutup">×</button>
     </div>
@@ -10153,7 +10170,7 @@ function initGlobalReleaseNotifications(){
       <button id="komiFeedbackSend" type="submit"><i class="fab fa-whatsapp mr-1"></i> Lanjutkan ke WhatsApp</button>
     </form>
   </section>
-  <button id="komiFloatToggle" aria-label="Buka asisten Komi" aria-expanded="false"><img src="https://i.ibb.co.com/yFrsGcW7/6dbfb97a-b043-4c31-9483-2fcc3e448826.jpg" alt="Komi"></button>
+  <button id="komiFloatToggle" aria-label="Buka asisten Komi" aria-expanded="false"><img decoding="async" loading="lazy" src="https://i.ibb.co.com/yFrsGcW7/6dbfb97a-b043-4c31-9483-2fcc3e448826.jpg" alt="Komi"></button>
 </div>
 <script id="komi-floating-script">
 (function(){
@@ -10229,4 +10246,15 @@ function initGlobalReleaseNotifications(){
 #komiFloatToggle:active{cursor:grabbing}
 #komiFloatPanel{max-width:calc(100vw - 28px)}
 </style>
+<!-- Fallback gambar lokal bila avatar/cover gagal dimuat; tidak menambah request eksternal -->
+<script id="komi-image-fallback">
+(function(){
+  const fallback='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="420" viewBox="0 0 320 420"><rect width="320" height="420" fill="#171727"/><circle cx="160" cy="145" r="54" fill="#34344b"/><path d="M60 360c8-76 54-116 100-116s92 40 100 116" fill="#34344b"/><text x="160" y="400" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#fbbf24">KomiNovel</text></svg>');
+  document.addEventListener('error',function(e){
+    const img=e.target;if(!img||img.tagName!=='IMG'||img.dataset.knFallback)return;
+    img.dataset.knFallback='1';img.src=fallback;img.style.objectFit=img.style.objectFit||'cover';
+  },true);
+})();
+</script>
+
 </body>
