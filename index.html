@@ -3812,8 +3812,11 @@ function renderMobileNav() {
   `).join('');
   items.querySelectorAll('.mobile-nav-item').forEach(b => {
     b.onclick = () => {
-      if (b.dataset.nav === 'help-komi') { navTo('panduan'); closeMobileNav(); }
-      else { navTo(b.dataset.nav); closeMobileNav(); }
+      if (b.dataset.nav === 'help-komi') {
+        closeMobileNav();
+        const komiToggle = document.getElementById('komiFloatToggle');
+        if (komiToggle) komiToggle.click();
+      } else { navTo(b.dataset.nav); closeMobileNav(); }
     };
   });
 }
@@ -10163,6 +10166,7 @@ function initGlobalReleaseNotifications(){
       <button id="komiFeedbackSend" type="submit"><i class="fab fa-whatsapp mr-1"></i> Lanjutkan ke WhatsApp</button>
     </form>
   </section>
+  <button id="komiFloatToggle" aria-label="Buka asisten Komi" aria-expanded="false"><img src="https://i.ibb.co.com/yFrsGcW7/6dbfb97a-b043-4c31-9483-2fcc3e448826.jpg" alt="Komi"></button>
 </div>
 <script id="komi-floating-script">
 (function(){
@@ -10170,8 +10174,7 @@ function initGlobalReleaseNotifications(){
   let contacts=DEFAULT_CONTACTS.slice();
   const $=id=>document.getElementById(id);
   const panel=$('komiFloatPanel'),toggle=$('komiFloatToggle');
-  if(!panel)return;
-  if(!toggle){ const close=$('komiFloatClose'); if(close) close.addEventListener('click',()=>{panel.style.display='none';panel.classList.remove('kn-help-panel-open','open');panel.setAttribute('aria-hidden','true');}); return; }
+  if(!panel||!toggle)return;
   function normalizeNumber(value){let n=String(value||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);return n;}
   window.getKomiContacts=()=>contacts.map(c=>({...c}));
   function fillContactSelect(select){if(!select)return;select.innerHTML=contacts.map((c,i)=>`<option value="${i}">${c.name.replace(/[<>"&]/g,'')}</option>`).join('');}
