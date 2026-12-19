@@ -935,6 +935,7 @@ a.saweria-btn .saweria-btn-text{text-align:center}
 
 /* v1.18 — nyaman membaca dan narasi cerita */
 .chapter-support-link{padding:9px 13px;border-radius:999px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.32);color:#fbbf24;font-size:12px;font-weight:800;text-decoration:none}
+.novel-ed-move{padding:7px 11px;border-radius:9px;background:#334155;color:#f8fafc;font-size:11px;font-weight:800;border:1px solid #64748b;touch-action:manipulation;min-height:34px}.novel-ed-move:active{background:#b45309;color:#fff}.novel-editor-content img{touch-action:pan-y;cursor:pointer}.novel-editor-content img.kn-selected-illustration{outline:3px solid #f59e0b!important;outline-offset:3px}
 .novel-chapter-text{max-width:680px!important;margin:18px auto 28px!important;padding:clamp(18px,4vw,42px)!important;border-radius:20px;background:rgba(255,255,255,.025);font-size:19px;line-height:2.15;letter-spacing:.015em;word-spacing:.04em}
 .novel-chapter-text.reader-sepia{background:#f4ead8!important;color:#443728!important;box-shadow:0 8px 30px rgba(0,0,0,.08)}
 .novel-chapter-text.reader-light{background:#fff!important;color:#263247!important;box-shadow:0 8px 30px rgba(0,0,0,.06)}
@@ -3431,6 +3432,9 @@ function buildNovelEditorHtml(id, initial = '') {
       <label class="px-3 py-1 rounded bg-amber-500 text-slate-950 text-xs font-bold cursor-pointer"><i class="fas fa-upload mr-1"></i>Upload gambar<input class="novel-ed-file hidden" type="file" accept="image/*" multiple></label>
       <button type="button" class="novel-ed-url px-3 py-1 rounded bg-slate-700 text-xs">+ Link gambar</button>
       <label class="text-xs text-slate-400">Ukuran <input class="novel-ed-size w-20 align-middle" type="range" min="20" max="100" value="100"><span class="novel-ed-size-label">100%</span></label>
+      <span class="text-[10px] text-slate-400 w-full sm:w-auto">Pilih ilustrasi, lalu atur urutannya:</span>
+      <button type="button" class="novel-ed-move" data-direction="up" title="Pindahkan ilustrasi ke atas" aria-label="Pindahkan ilustrasi ke atas">↑ Naikkan</button>
+      <button type="button" class="novel-ed-move" data-direction="down" title="Pindahkan ilustrasi ke bawah" aria-label="Pindahkan ilustrasi ke bawah">↓ Turunkan</button>
     </div>
     <div id="${id}" contenteditable="true" data-placeholder="Tulis cerita di sini. Kamu bisa menyisipkan banyak gambar, mengatur ukuran, dan meratakan posisinya..." class="novel-editor-content min-h-[260px] p-4 text-sm leading-8 focus:outline-none" style="white-space:normal;overflow-wrap:anywhere">${safeInitial}</div>
     <p class="text-[11px] text-slate-500 px-3 py-2 bg-slate-900">Gambar dapat disisipkan berkali-kali. Klik gambar untuk memilihnya, lalu atur ukuran dan posisi.</p>
@@ -3557,11 +3561,35 @@ function attachNovelEditor(id, opts) {
   const wrap=document.querySelector(`[data-editor="${id}"]`); if(!wrap) return;
   const editor=document.getElementById(id); let selectedImage=null;
   if(!wrap.dataset.extras){ wrap.dataset.extras='1'; knSetupEditorExtras(id, wrap, editor, opts); }
-  editor.addEventListener('click',e=>{ if(e.target?.tagName==='IMG'){ selectedImage=e.target; editor.querySelectorAll('img').forEach(x=>x.style.outline=''); selectedImage.style.outline='2px solid #f59e0b'; const size=wrap.querySelector('.novel-ed-size'); if(size){size.value=parseInt(selectedImage.style.width)||100;wrap.querySelector('.novel-ed-size-label').textContent=size.value+'%';} } });
+  const selectNovelIllustration = img => {
+    if (!img || img.tagName !== 'IMG') return;
+    selectedImage = img;
+    editor.querySelectorAll('img').forEach(x => x.classList.remove('kn-selected-illustration'));
+    selectedImage.classList.add('kn-selected-illustration');
+    const size=wrap.querySelector('.novel-ed-size');
+    if(size){size.value=parseInt(selectedImage.style.width)||100;wrap.querySelector('.novel-ed-size-label').textContent=size.value+'%';}
+  };
+  editor.addEventListener('click',e=>{ if(e.target?.tagName==='IMG') selectNovelIllustration(e.target); });
+  editor.addEventListener('touchstart',e=>{ if(e.target?.tagName==='IMG') selectNovelIllustration(e.target); },{passive:true});
+  wrap.querySelectorAll('.novel-ed-move').forEach(btn=>btn.onclick=()=>{
+    if(!selectedImage || !editor.contains(selectedImage)){showToast('Pilih ilustrasi yang ingin dipindahkan terlebih dahulu.');return;}
+    const block = selectedImage.closest('p,figure,div') || selectedImage;
+    const direction = btn.dataset.direction;
+    let sibling = direction === 'up' ? block.previousElementSibling : block.nextElementSibling;
+    // Lewati paragraf kosong/pemisah; urutan yang dipindah adalah antar-ilustrasi.
+    while(sibling && editor.contains(sibling) && !sibling.querySelector?.('img')) {
+      sibling = direction === 'up' ? sibling.previousElementSibling : sibling.nextElementSibling;
+    }
+    if(!sibling || !editor.contains(sibling)){showToast(direction === 'up' ? 'Ilustrasi sudah berada di urutan paling atas.' : 'Ilustrasi sudah berada di urutan paling bawah.');return;}
+    if(direction === 'up') editor.insertBefore(block,sibling); else editor.insertBefore(sibling,block);
+    editor.focus();
+    selectNovelIllustration(selectedImage);
+    showToast(direction === 'up' ? 'Ilustrasi dipindahkan ke atas.' : 'Ilustrasi dipindahkan ke bawah. Klik Simpan setelah selesai.');
+  });
   wrap.querySelectorAll('.novel-ed-format').forEach(b=>b.onclick=()=>{editor.focus();document.execCommand(b.dataset.cmd,false,null);});
   wrap.querySelectorAll('.novel-ed-align').forEach(b=>b.onclick=()=>{editor.focus(); if(selectedImage){selectedImage.style.display='block';selectedImage.style.margin=b.dataset.align==='left'?'16px auto 16px 0':b.dataset.align==='right'?'16px 0 16px auto':'16px auto';}else document.execCommand('justify'+b.dataset.align[0].toUpperCase()+b.dataset.align.slice(1),false,null);});
   wrap.querySelector('.novel-ed-size').oninput=e=>{if(selectedImage){selectedImage.style.width=e.target.value+'%';selectedImage.style.maxWidth='100%';wrap.querySelector('.novel-ed-size-label').textContent=e.target.value+'%';}};
-  editor.querySelectorAll('img').forEach(img=>img.draggable=true);
+  editor.querySelectorAll('img').forEach(img=>{img.draggable=true;img.style.maxWidth='100%';});
   editor.addEventListener('dragstart',e=>{if(e.target?.tagName==='IMG'){selectedImage=e.target;e.dataTransfer.setData('text/plain','novel-image');}});
   editor.addEventListener('dragover',e=>{if(e.target?.tagName==='IMG')e.preventDefault();});
   editor.addEventListener('drop',e=>{if(e.target?.tagName==='IMG' && selectedImage && selectedImage!==e.target){e.preventDefault();const target=e.target;const parent=target.parentNode;parent.insertBefore(selectedImage,target);}});
@@ -3781,8 +3809,17 @@ function updateActiveNav() {
   document.querySelectorAll('.nav-bottom-center').forEach(b => b.classList.toggle('active', b.dataset.nav === base));
 }
 function updateCreatorNavVisibility() {
-  const show = !!(userProfile && (isCreator(userProfile) || isAdminUser(userProfile)));
-  ['topCreatorBtn','bottomCreatorBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; });
+  // Sembunyikan sebelum profil/role terverifikasi, untuk pembaca, dan untuk akun Guest.
+  // Akun Guest tetap dianggap pembaca meskipun memiliki sesi Firebase anonim.
+  const authenticatedMember = !!(currentUser && !currentUser.isAnonymous && userProfile && !isBanned(userProfile));
+  const show = authenticatedMember && (isCreator(userProfile) || isAdminUser(userProfile));
+  ['topCreatorBtn','bottomCreatorBtn'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.setProperty('display', show ? '' : 'none', 'important');
+    el.setAttribute('aria-hidden', show ? 'false' : 'true');
+    el.tabIndex = show ? 0 : -1;
+  });
 }
 function renderMobileNav() {
   updateCreatorNavVisibility();
