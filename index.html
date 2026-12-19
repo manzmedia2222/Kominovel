@@ -3431,9 +3431,10 @@ function buildNovelEditorHtml(id, initial = '') {
       <label class="px-3 py-1 rounded bg-amber-500 text-slate-950 text-xs font-bold cursor-pointer"><i class="fas fa-upload mr-1"></i>Upload gambar<input class="novel-ed-file hidden" type="file" accept="image/*" multiple></label>
       <button type="button" class="novel-ed-url px-3 py-1 rounded bg-slate-700 text-xs">+ Link gambar</button>
       <label class="text-xs text-slate-400">Ukuran <input class="novel-ed-size w-20 align-middle" type="range" min="20" max="100" value="100"><span class="novel-ed-size-label">100%</span></label>
+      <button type="button" class="novel-ed-drag-mode px-3 py-1 rounded bg-amber-500 text-slate-950 text-xs font-bold" aria-pressed="false"><i class="fas fa-hand-pointer mr-1"></i>Mode Drag: Mati</button>
     </div>
     <div id="${id}" contenteditable="true" data-placeholder="Tulis cerita di sini. Kamu bisa menyisipkan banyak gambar, mengatur ukuran, dan meratakan posisinya..." class="novel-editor-content min-h-[260px] p-4 text-sm leading-8 focus:outline-none" style="white-space:normal;overflow-wrap:anywhere">${safeInitial}</div>
-    <p class="text-[11px] text-slate-500 px-3 py-2 bg-slate-900">Gambar dapat disisipkan berkali-kali. Klik gambar untuk memilihnya, lalu atur ukuran dan posisi.</p>
+    <p class="text-[11px] text-amber-300 px-3 py-2 bg-slate-900 novel-ed-drag-hint">Pilih Mode Drag, lalu tekan dan geser gambar ke posisi yang diinginkan. Cara penggunaan sama di HP maupun laptop.</p>
   </div>`;
 }
 function sanitizeNovelHtml(html) {
@@ -3561,10 +3562,35 @@ function attachNovelEditor(id, opts) {
   wrap.querySelectorAll('.novel-ed-format').forEach(b=>b.onclick=()=>{editor.focus();document.execCommand(b.dataset.cmd,false,null);});
   wrap.querySelectorAll('.novel-ed-align').forEach(b=>b.onclick=()=>{editor.focus(); if(selectedImage){selectedImage.style.display='block';selectedImage.style.margin=b.dataset.align==='left'?'16px auto 16px 0':b.dataset.align==='right'?'16px 0 16px auto':'16px auto';}else document.execCommand('justify'+b.dataset.align[0].toUpperCase()+b.dataset.align.slice(1),false,null);});
   wrap.querySelector('.novel-ed-size').oninput=e=>{if(selectedImage){selectedImage.style.width=e.target.value+'%';selectedImage.style.maxWidth='100%';wrap.querySelector('.novel-ed-size-label').textContent=e.target.value+'%';}};
-  editor.querySelectorAll('img').forEach(img=>img.draggable=true);
-  editor.addEventListener('dragstart',e=>{if(e.target?.tagName==='IMG'){selectedImage=e.target;e.dataTransfer.setData('text/plain','novel-image');}});
-  editor.addEventListener('dragover',e=>{if(e.target?.tagName==='IMG')e.preventDefault();});
-  editor.addEventListener('drop',e=>{if(e.target?.tagName==='IMG' && selectedImage && selectedImage!==e.target){e.preventDefault();const target=e.target;const parent=target.parentNode;parent.insertBefore(selectedImage,target);}});
+  let dragMode=false, pointerDrag=null;
+  const dragBtn=wrap.querySelector('.novel-ed-drag-mode');
+  const setDragMode=on=>{dragMode=!!on;dragBtn.setAttribute('aria-pressed',String(dragMode));dragBtn.classList.toggle('bg-amber-500',dragMode);dragBtn.classList.toggle('bg-slate-700',!dragMode);dragBtn.classList.toggle('text-slate-950',dragMode);dragBtn.classList.toggle('text-white',!dragMode);dragBtn.innerHTML=dragMode?'<i class="fas fa-hand-pointer mr-1"></i>Mode Drag: Aktif':'<i class="fas fa-hand-pointer mr-1"></i>Mode Drag: Mati';editor.querySelectorAll('img').forEach(img=>{img.style.cursor=dragMode?'grab':'pointer';img.draggable=false;});};
+  dragBtn.onclick=()=>setDragMode(!dragMode);
+  editor.querySelectorAll('img').forEach(img=>{img.draggable=false;img.style.touchAction='none';});
+  const imageBlock=img=>img?.closest('p,figure,div')||img;
+  editor.addEventListener('pointerdown',e=>{
+    const img=e.target?.closest?.('img');
+    if(!dragMode||!img||!editor.contains(img))return;
+    e.preventDefault(); selectedImage=img; editor.querySelectorAll('img').forEach(x=>x.style.outline='');img.style.outline='2px solid #f59e0b';
+    pointerDrag={id:e.pointerId,img,block:imageBlock(img),startX:e.clientX,startY:e.clientY,moved:false};
+    try{img.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  editor.addEventListener('pointermove',e=>{
+    if(!pointerDrag||pointerDrag.id!==e.pointerId)return;
+    if(Math.hypot(e.clientX-pointerDrag.startX,e.clientY-pointerDrag.startY)>5)pointerDrag.moved=true;
+    if(!pointerDrag.moved)return;
+    const under=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('img');
+    const targetBlock=imageBlock(under);
+    if(targetBlock&&targetBlock!==pointerDrag.block&&editor.contains(targetBlock)){
+      const r=targetBlock.getBoundingClientRect();
+      if(e.clientY<r.top+r.height/2)targetBlock.parentNode.insertBefore(pointerDrag.block,targetBlock);
+      else targetBlock.parentNode.insertBefore(pointerDrag.block,targetBlock.nextSibling);
+    }
+  });
+  const finishPointerDrag=e=>{if(!pointerDrag||pointerDrag.id!==e.pointerId)return;if(pointerDrag.moved){showToast('Urutan gambar diperbarui');}pointerDrag=null;};
+  editor.addEventListener('pointerup',finishPointerDrag);editor.addEventListener('pointercancel',finishPointerDrag);
+  editor.addEventListener('click',e=>{if(dragMode&&e.target?.closest?.('img'))e.preventDefault();});
+  setDragMode(false);
   wrap.querySelector('.novel-ed-url').onclick=()=>{const url=prompt('Tempel link gambar (https://...)');if(url && /^https?:\/\//i.test(url)){editor.focus();document.execCommand('insertHTML',false,`<p><img draggable="true" src="${safeImageAttr(url, false)}" style="width:100%;max-width:100%;height:auto;border-radius:12px;display:block;margin:16px auto"></p><p><br></p>`);}};
   wrap.querySelector('.novel-ed-file').onchange=async e=>{const files=[...(e.target.files||[])];if(!files.length)return;const btn=wrap.querySelector('.novel-ed-file').parentElement;const old=btn.innerHTML;btn.innerHTML='Mengunggah...';btn.style.opacity='.6';try{for(const file of files){const url=await uploadToImgbb(file);if(url){editor.focus();document.execCommand('insertHTML',false,`<p><img draggable="true" src="${safeImageAttr(url, false)}" style="width:100%;max-width:100%;height:auto;border-radius:12px;display:block;margin:16px auto"></p><p><br></p>`);}}showToast('Gambar berhasil ditambahkan');}catch(err){console.error(err);showToast('Gagal mengunggah gambar');}finally{btn.innerHTML=old;btn.style.opacity='1';e.target.value='';}};
 }
