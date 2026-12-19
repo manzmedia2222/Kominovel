@@ -1,6 +1,6 @@
+
 // Cloudflare Pages Function: dynamic Open Graph metadata for KomiNovel reader URLs.
 // Handles /reader/:workId and /reader/:workId/:chapterId.
-// The normal SPA response is preserved; only server-delivered metadata is personalized.
 
 const PROJECT_ID = "manzcodewebsite";
 const FIREBASE_API_KEY = "AIzaSyDmAEREMEbxAFFBXGzwC25C6_Fty_3x7h0";
@@ -36,14 +36,14 @@ function setMeta(html, key, value, attribute = "property") {
   );
   const replacement = `<meta ${attribute}="${key}" content="${escapeHtml(value)}">`;
   if (tag.test(html)) return html.replace(tag, replacement);
-  return html.replace(/<\\/head>/i, `${replacement}\n</head>`);
+  return html.replace(/<\/head>/i, `${replacement}\n</head>`);
 }
 
 function setCanonical(html, url) {
   const tag = /<link\s+rel=["']canonical["']\s+href=["'][^"']*["']\s*\/?>/i;
   const replacement = `<link rel="canonical" href="${escapeHtml(url)}">`;
   if (tag.test(html)) return html.replace(tag, replacement);
-  return html.replace(/<\\/head>/i, `${replacement}\n</head>`);
+  return html.replace(/<\/head>/i, `${replacement}\n</head>`);
 }
 
 export async function onRequest(context) {
@@ -51,7 +51,6 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   const parts = url.pathname.split("/").filter(Boolean);
 
-  // Only personalize reader pages. All other routes use the normal static response.
   if (parts[0] !== "reader" || !parts[1]) return context.next();
 
   let workId;
@@ -71,7 +70,7 @@ export async function onRequest(context) {
       `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/works/${encodeURIComponent(workId)}`
     );
     endpoint.searchParams.set("key", FIREBASE_API_KEY);
-    // Request only public fields needed for a share card.
+
     for (const path of ["title", "teaser", "type", "coverURL", "status", "takedown.active"]) {
       endpoint.searchParams.append("mask.fieldPaths", path);
     }
@@ -80,6 +79,7 @@ export async function onRequest(context) {
       headers: { "Accept": "application/json" },
       cf: { cacheTtl: 60, cacheEverything: true }
     });
+
     if (!dbResponse.ok) return originalResponse;
 
     const document = await dbResponse.json();
@@ -91,7 +91,6 @@ export async function onRequest(context) {
     const takedown = fields.takedown?.mapValue?.fields?.active?.booleanValue === true;
     const cover = safeImageUrl(field(fields, "coverURL"));
 
-    // Do not expose a preview for unpublished or removed works.
     if ((status && status !== "publish") || takedown) return originalResponse;
 
     const kind = type === "novel" ? "Novel" : "Komik";
@@ -102,37 +101,40 @@ export async function onRequest(context) {
     let html = await originalResponse.text();
     html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(pageTitle)}</title>`);
 
+    const fallbackImage = "https://i.ibb.co.com/7DBm1h9/22b66074-36e7-4f22-b25a-ba0b91e39454.jpg";
+
     const metas = [
       ["og:site_name", "KomiNovel"],
       ["og:title", pageTitle],
       ["og:description", description],
       ["og:type", "article"],
       ["og:url", shareUrl],
-      ["og:image", cover || "https://i.ibb.co.com/7DBm1h9/22b66074-36e7-4f22-b25a-ba0b91e39454.jpg"],
-      ["og:image:secure_url", cover || "https://i.ibb.co.com/7DBm1h9/22b66074-36e7-4f22-b25a-ba0b91e39454.jpg"],
+      ["og:image", cover || fallbackImage],
+      ["og:image:secure_url", cover || fallbackImage],
       ["og:image:alt", `Cover ${kind}: ${title}`],
       ["twitter:card", "summary_large_image", "name"],
       ["twitter:title", pageTitle, "name"],
       ["twitter:description", description, "name"],
-      ["twitter:image", cover || "https://i.ibb.co.com/7DBm1h9/22b66074-36e7-4f22-b25a-ba0b91e39454.jpg", "name"],
+      ["twitter:image", cover || fallbackImage, "name"],
       ["description", description, "name"]
     ];
+
     for (const [key, value, attribute] of metas) {
       html = setMeta(html, key, value, attribute || "property");
     }
+
     html = setCanonical(html, shareUrl);
 
     const headers = new Headers(originalResponse.headers);
     headers.set("content-type", "text/html; charset=utf-8");
-    // Avoid serving a stale card for a different work ID.
     headers.set("cache-control", "public, max-age=60, s-maxage=60");
+
     return new Response(html, {
       status: originalResponse.status,
       statusText: originalResponse.statusText,
       headers
     });
   } catch (error) {
-    // A preview failure must never prevent the actual KomiNovel page from loading.
     return fallbackResponse;
   }
 }
