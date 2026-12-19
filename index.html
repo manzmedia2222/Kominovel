@@ -6905,59 +6905,23 @@ async function renderHome(container) {
 // ============================================================
 async function shareWork(workId) {
   if (!workId) { showToast('Link karya tidak tersedia.'); return; }
-
   const work = currentWorksData && currentWorksData[String(workId)];
-  const creatorName = work ? getLiveWorkAuthor(work).name : 'kreator';
-  const title = work?.title || 'Karya KomiNovel';
-  const text = `${title} karya ${creatorName || 'kreator'} di KomiNovel`;
+  const label = work?.type === 'novel' ? 'Novel' : 'Komik';
   const shareUrl = new URL(`/reader/${encodeURIComponent(String(workId))}`, window.location.origin).href;
+  const done = () => showToast(`${label} siap dibagikan! Link sudah disalin, tinggal tempel.`);
 
-  // Laptop/Chromebook: langsung salin URL, tanpa membuka menu berbagi atau menyalin sampul.
-  const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
-  if (!isMobileDevice) {
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(shareUrl);
-        showToast('Link karya berhasil disalin!');
-        return;
-      }
-    } catch (e) {}
-    fallbackCopyWorkUrl(shareUrl);
-    return;
-  }
-
-  // HP tetap bisa memakai menu berbagi, termasuk sampul jika didukung perangkat.
-  try {
-    if (navigator.share) {
-      const payload = { title, text, url: shareUrl };
-      if (work?.coverURL && navigator.canShare && window.isSecureContext) {
-        try {
-          const response = await fetch(work.coverURL, { mode: 'cors' });
-          if (response.ok) {
-            const blob = await response.blob();
-            const file = new File([blob], 'cover-kominovel.jpg', { type: blob.type || 'image/jpeg' });
-            if (navigator.canShare({ files: [file] })) payload.files = [file];
-          }
-        } catch (e) {}
-      }
-      await navigator.share(payload);
-      return;
-    }
-  } catch (e) {
-    if (e?.name === 'AbortError') return;
-  }
-
+  // Semua perangkat (HP & laptop): langsung salin URL, tanpa membuka menu berbagi.
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(shareUrl);
-      showToast('Link karya berhasil disalin!');
+      done();
       return;
     }
   } catch (e) {}
-  fallbackCopyWorkUrl(shareUrl);
+  fallbackCopyWorkUrl(shareUrl, done);
 }
 window.shareWork = shareWork;
-function fallbackCopyWorkUrl(url) {
+function fallbackCopyWorkUrl(url, onDone) {
   try {
     const field = document.createElement('textarea');
     field.value = url;
@@ -6969,7 +6933,7 @@ function fallbackCopyWorkUrl(url) {
     field.setSelectionRange(0, field.value.length);
     const copied = document.execCommand('copy');
     field.remove();
-    if (copied) showToast('Link karya berhasil disalin!');
+    if (copied) (onDone ? onDone() : showToast('Link karya berhasil disalin!'));
     else window.prompt('Salin link karya ini:', url);
   } catch (e) {
     window.prompt('Salin link karya ini:', url);
