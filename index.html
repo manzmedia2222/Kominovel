@@ -7708,7 +7708,7 @@ async function renderReader(container, novelId, chapterId = null) {
   else if (chapters.length > 0) {
     // Langsung tampilkan chapter pertama tanpa render ulang halaman (dulu: ganti hash -> muat semuanya dua kali)
     currentChapter = chapters[0];
-    try { history.replaceState(null, '', `/reader/${novelId}/${currentChapter.id}`); } catch (e) {}
+    // URL sengaja dibiarkan /reader/<id> agar sama dengan link tombol Bagikan (preview cover konsisten)
   }
   if (currentChapter) markChapterRead(novelId, currentChapter.id);
 
