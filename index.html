@@ -1759,7 +1759,7 @@ body.kn-reader-page #komiFloatRoot{display:none!important}
 </div>
 <nav class="kn-topnav" aria-label="Navigasi utama">
 <button type="button" class="nav-bottom-item kn-topitem" data-nav="home" onclick="navTo('home')">Beranda</button>
-<button type="button" class="nav-bottom-item kn-topitem" data-nav="creator" onclick="navTo('creator')">Dashboard Kreator</button>
+<button type="button" class="nav-bottom-item kn-topitem" id="topCreatorBtn" style="display:none" data-nav="creator" onclick="navTo('creator')">Dashboard Kreator</button>
 <button type="button" class="nav-bottom-item kn-topitem" data-nav="jadi-kreator" onclick="navTo('jadi-kreator')">Jadi Kreator</button>
 <button type="button" class="nav-bottom-item kn-topitem" data-nav="komunitas" onclick="navTo('komunitas')"><i class="fas fa-users mr-1"></i>Komunitas</button>
 <button type="button" class="kn-topitem kn-topmore" onclick="openMobileNav()" aria-label="Buka menu lengkap"><i class="fas fa-grip"></i> Lainnya</button>
@@ -1790,7 +1790,7 @@ body.kn-reader-page #komiFloatRoot{display:none!important}
   <button class="nav-bottom-center" data-nav="home" onclick="navTo('home')" title="Beranda">
     <span class="center-icon-wrap"><i class="fas fa-house"></i></span><span>Home</span>
   </button>
-  <button class="nav-bottom-item" data-nav="creator" onclick="navTo('creator')">
+  <button class="nav-bottom-item" id="bottomCreatorBtn" style="display:none" data-nav="creator" onclick="navTo('creator')">
     <i class="fas fa-pen-nib"></i><span>Kreator</span>
   </button>
   <button type="button" id="bottomMenuBtn" class="nav-bottom-item" title="Menu" aria-label="Buka menu">
@@ -3780,7 +3780,12 @@ function updateActiveNav() {
   document.querySelectorAll('.nav-bottom-item').forEach(b => b.classList.toggle('active', b.dataset.nav === base));
   document.querySelectorAll('.nav-bottom-center').forEach(b => b.classList.toggle('active', b.dataset.nav === base));
 }
+function updateCreatorNavVisibility() {
+  const show = !!(userProfile && (isCreator(userProfile) || isAdminUser(userProfile)));
+  ['topCreatorBtn','bottomCreatorBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; });
+}
 function renderMobileNav() {
+  updateCreatorNavVisibility();
   const items = document.getElementById('mobileNavItems');
   const cur = getHash().split('/')[0];
   items.innerHTML = NAV_MAP.filter(i => !i.roleCheck || i.roleCheck()).map(i => `
@@ -4487,7 +4492,7 @@ window.openEditWorkModal = async (wid) => {
         <select id="editCollabRole" style="width:100%;margin-top:8px;background:#0f172a;border:1px solid #475569;border-radius:10px;padding:8px;color:#fff;"><option value="co-author">Co-author</option><option value="editor">Editor</option></select><div id="editCollabPreview" style="margin-top:8px; display:flex; flex-wrap:wrap; gap:4px;"></div><p style="font-size:11px;color:#64748b;margin-top:4px;">Username baru akan menerima undangan, bukan langsung ditambahkan.</p>
       </div>
       <div>
-        <label class="block text-sm font-semibold mb-1">Deskripsi</label>
+        <label class="block text-sm font-semibold mb-1">Sinopsis</label>
         <textarea id="editWDesc" rows="3" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm focus:border-amber-500 transition">${escHtml(w.description || '')}</textarea>
       </div>
       <div>
@@ -5203,6 +5208,7 @@ async function initAuth() {
         updateBadges();
         if (typeof renderMobileNav === 'function') renderMobileNav();
       }, err => console.error('[KomiNovel] Sinkronisasi profil gagal:', err));
+      if (typeof updateCreatorNavVisibility === 'function') updateCreatorNavVisibility();
       await loadCustomCategories();
       await loadAllUsersCache();
       loadNotifState();
@@ -5215,6 +5221,7 @@ async function initAuth() {
       setTimeout(() => checkBirthdays(), 1500);
     } else {
       currentUser = null; userProfile = null;
+      if (typeof updateCreatorNavVisibility === 'function') updateCreatorNavVisibility();
       v111NotifItems = []; v111NotifQueue = []; v111NotifInitialized = false;
       if (v111NotifUnsub) { try { v111NotifUnsub(); } catch(e){} v111NotifUnsub = null; }
       if (usersCacheUnsub) { try { usersCacheUnsub(); } catch(e){} usersCacheUnsub = null; }
@@ -6216,6 +6223,13 @@ async function renderPanduan(container) {
       <li>🚨 <b>REPORT KARYA</b> — Laporkan karya yang melanggar! Jika report mencapai 10, karya otomatis di-takedown oleh sistem.</li>
       <li>🚨 <b>FITUR OFF KAN WEB</b> — Admin/Owner bisa mematikan website sementara dengan alasan kustom.</li>
       <li>🛠️ <b>Perbaikan Layout Navbar</b> — Navbar bawah rapi di semua perangkat</li>
+    </ul>
+
+    <h3><i class="fas fa-align-left"></i> Sinopsis vs Deskripsi vs Teaser</h3>
+    <ul>
+      <li><b>Teaser</b>: 1–2 kalimat pemancing penasaran. Tampil di kartu dan preview link saat dibagikan.</li>
+      <li><b>Sinopsis</b>: ringkasan cerita (premis, tokoh, konflik awal) tanpa spoiler akhir. Ini nama baru dari kolom <i>Deskripsi</i> untuk komik &amp; novel.</li>
+      <li><b>Deskripsi</b> (istilah lama) = informasi umum tentang karya; sekarang untuk karya selalu gunakan <b>Sinopsis</b> yang berisi alur cerita.</li>
     </ul>
 
     <h3><i class="fas fa-sign-in-alt"></i> 2. Cara Masuk / Login</h3>
@@ -7532,7 +7546,7 @@ function nonpublishBanner(work) {
     <div class="card-bg rounded-2xl p-8 text-center border-2 border-slate-500">
       <div class="w-20 h-20 mx-auto rounded-full bg-slate-600/20 flex items-center justify-center mb-4"><i class="fas fa-eye-slash text-slate-400 text-4xl"></i></div>
       <h2 class="text-2xl font-black text-slate-300 mb-2">BELUM DIPUBLISH</h2>
-      <p class="text-slate-400 text-sm mb-4">Karya ini belum dipublikasikan oleh kreator. Kamu bisa melihat sampul, teaser, dan deskripsinya, tetapi chapter/episode belum tersedia untuk dibaca.</p>
+      <p class="text-slate-400 text-sm mb-4">Karya ini belum dipublikasikan oleh kreator. Kamu bisa melihat sampul, teaser, dan sinopsisnya, tetapi chapter/episode belum tersedia untuk dibaca.</p>
       <div class="flex flex-col md:flex-row gap-4 max-w-2xl mx-auto mt-6">
         <div class="w-full md:w-40 h-56 bg-slate-800 rounded-xl overflow-hidden flex-shrink-0 mx-auto relative">
           ${coverTags(work)}
@@ -8814,7 +8828,7 @@ async function renderCreatorDashboard(container) {
           <select id="uploadCollabRole" style="width:100%; background:#0f172a; border:1px solid #475569; border-radius:12px; padding:8px 12px; color:#fff;"><option value="co-author">Co-author — bantu mengelola karya dan chapter</option><option value="editor">Editor — bantu isi chapter/episode saja</option></select>
           <p style="font-size:11px; color:#64748b; margin-top:4px;">Username akan dikirimi undangan. Kolaborasi baru aktif setelah mereka menerima undangan.</p>
         </div>
-        <div><label class="block text-sm font-semibold mb-1">Deskripsi</label><textarea id="uploadDesc" rows="3" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"></textarea></div>
+        <div><label class="block text-sm font-semibold mb-1">Sinopsis</label><textarea id="uploadDesc" rows="3" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"></textarea></div>
         ${coverField('uploadCover')}
         <button id="uploadSubmit" class="w-full bg-amber-500 text-black font-bold py-3 rounded-full btn-glow">Buat Karya (Nonpublish)</button>
       </div></div>`;
@@ -9395,7 +9409,7 @@ async function renderAdminPanel(container) {
             <button class="adminStatsBtn bg-purple-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-purple-600 transition" data-wid="${w.id}"><i class="fas fa-sliders-h mr-1"></i>Atur likes/views</button>
             <button class="adminViewBtn bg-slate-700 text-slate-300 px-4 py-1.5 rounded-lg text-xs font-bold hover:scale-105 transition" data-wid="${w.id}"><i class="fas fa-eye mr-1"></i>Lihat</button>
             <button class="adminDownloadCover bg-blue-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-600 transition" data-wid="${w.id}"><i class="fas fa-download mr-1"></i>Download Cover</button>
-            <button class="adminCopyDesc bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-indigo-600 transition" data-wid="${w.id}"><i class="fas fa-copy mr-1"></i>Salin Deskripsi</button>
+            <button class="adminCopyDesc bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-indigo-600 transition" data-wid="${w.id}"><i class="fas fa-copy mr-1"></i>Salin Sinopsis</button>
             <button class="adminCopyTeaser bg-purple-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-purple-600 transition" data-wid="${w.id}"><i class="fas fa-copy mr-1"></i>Salin Teaser</button>
             ${reports > 0 ? `<button class="viewReportsBtn bg-red-800 text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:scale-105 transition" data-wid="${w.id}" data-title="${escAttr(w.title)}"><i class="fas fa-flag mr-1"></i>Lihat Report (${reports})</button>` : ''}
           </div>
@@ -9452,7 +9466,7 @@ async function renderAdminPanel(container) {
           showToast(label + ' berhasil disalin');
         } catch (err) { showToast('Gagal menyalin ' + label.toLowerCase()); }
       }
-      list.querySelectorAll('.adminCopyDesc').forEach(b => b.onclick = () => copyWorkField(b.dataset.wid, 'description', 'Deskripsi'));
+      list.querySelectorAll('.adminCopyDesc').forEach(b => b.onclick = () => copyWorkField(b.dataset.wid, 'description', 'Sinopsis'));
       list.querySelectorAll('.adminCopyTeaser').forEach(b => b.onclick = () => copyWorkField(b.dataset.wid, 'teaser', 'Teaser'));
       list.querySelectorAll('.viewReportsBtn').forEach(b => b.onclick = () => window.openReportsDetailModal(b.dataset.wid, b.dataset.title));
     }
@@ -9578,7 +9592,7 @@ async function renderAdminPanel(container) {
         <select id="adminUploadType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"><option value="novel">Novel</option><option value="komik">Komik</option></select>
         ${categoryChipsField('adminUploadCategories')}
         ${tagField('adminUploadTags')}
-        <textarea id="adminUploadDesc" rows="3" placeholder="Deskripsi" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"></textarea>
+        <textarea id="adminUploadDesc" rows="3" placeholder="Sinopsis" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"></textarea>
         ${coverField('adminUploadCover')}
         <button id="adminUploadSubmit" class="w-full bg-amber-500 text-black font-bold py-3 rounded-full hover:scale-105 transition">Upload</button>
       </div></div>`;
@@ -9910,10 +9924,11 @@ function showUploadGuide() {
     <div class="space-y-3">
       <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">1</span>Login Google</p><p class="text-sm text-slate-300">Login Google supaya akun & PP permanen.</p></div>
       <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">2</span>Jadi Kreator</p><p class="text-sm text-slate-300">Menu <b>Jadi Kreator</b> → minta role via WA admin.</p></div>
-      <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">3</span>Buat Karya (Nonpublish)</p><p class="text-sm text-slate-300">Creator → Buat Baru. Isi judul, teaser, genre, deskripsi, sampul. Karya otomatis berstatus <b>NONPUBLISH</b>.</p></div>
+      <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">3</span>Buat Karya (Nonpublish)</p><p class="text-sm text-slate-300">Creator → Buat Baru. Isi judul, teaser, genre, sinopsis, sampul. Karya otomatis berstatus <b>NONPUBLISH</b>.</p></div>
+      <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">★</span>Teaser vs Sinopsis</p><p class="text-sm text-slate-300"><b>Teaser</b> = 1–2 kalimat pemancing rasa penasaran (tampil di kartu karya &amp; preview link WhatsApp/sosmed). <b>Sinopsis</b> = ringkasan cerita yang lebih lengkap (premis, tokoh utama, konflik awal) tanpa bocoran akhir; tampil di halaman karya. Dulu kolom ini bernama <i>Deskripsi</i>, sekarang disebut <b>Sinopsis</b>.</p></div>
       <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">4</span>Review & Publish Mode Reader — PENTING!</p><p class="text-sm text-slate-300">Di <b>Creator → Kelola</b>, klik tombol <b>Review & Publish</b>. Preview gambar ala reader di kiri. Panel kontrol di kanan (desktop) atau tombol ⚙️ (HP). <b>Pilih mode dulu</b>: 🖐️ Drag atau 🔍 Fullscreen.</p></div>
       <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">5</span>Urutan Gambar Komik</p><p class="text-sm text-slate-300">Pilih <b>Mode Drag</b>, geser gambar untuk ubah urutan. Klik <b>Simpan Urutan</b>. Gambar #1 jadi sampul Eps.</p></div>
-      <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">6</span>Edit Karya</p><p class="text-sm text-slate-300">Tombol <b>Edit Karya</b> (ungu) untuk ubah sampul, teaser, deskripsi, genre, judul, status, dan status tamat.</p></div>
+      <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">6</span>Edit Karya</p><p class="text-sm text-slate-300">Tombol <b>Edit Karya</b> (ungu) untuk ubah sampul, teaser, sinopsis, genre, judul, status, dan status tamat.</p></div>
       <div class="guide-step"><p class="font-bold text-amber-400 mb-1"><span class="guide-step-num">7</span>Report & Auto-Takedown</p><p class="text-sm text-slate-300">Pembaca bisa <b>Report</b> karya yang melanggar. Jika report mencapai <b>10</b>, karya OTOMATIS di-takedown oleh sistem!</p></div>
     </div>
     <div class="flex gap-2 mt-6">
