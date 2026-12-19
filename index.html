@@ -3555,33 +3555,43 @@ function knSetupEditorExtras(id, wrap, editor, opts) {
 }
 function attachNovelEditor(id, opts) {
   const wrap=document.querySelector(`[data-editor="${id}"]`); if(!wrap) return;
-  const editor=document.getElementById(id); let selectedImage=null;
-  if(!wrap.dataset.extras){ wrap.dataset.extras='1'; knSetupEditorExtras(id, wrap, editor, opts); }
-  // Simpan posisi kursor terakhir di editor, supaya gambar masuk tepat di posisi kursor
-  let savedRange=null;
-  const saveSel=()=>{const sel=window.getSelection();if(sel&&sel.rangeCount){const r=sel.getRangeAt(0);if(editor.contains(r.commonAncestorContainer))savedRange=r.cloneRange();}};
-  ['keyup','mouseup','touchend','input','focus','blur'].forEach(ev=>editor.addEventListener(ev,saveSel));
-  document.addEventListener('selectionchange',()=>{if(document.activeElement===editor)saveSel();});
-  const insertImgAtCaret=url=>{
+  const editor=document.getElementById(id); let selectedImage=null; let savedCursorRange=null;
+  // Simpan posisi kursor/seleksi sebelum toolbar atau dialog file mengambil fokus.
+  const saveCursorPosition=()=>{
+    const sel=window.getSelection();
+    if(!sel || !sel.rangeCount) return;
+    const range=sel.getRangeAt(0);
+    if(editor.contains(range.commonAncestorContainer)) savedCursorRange=range.cloneRange();
+  };
+  const restoreCursorPosition=()=>{
     editor.focus();
     const sel=window.getSelection();
-    const r=document.createRange();
-    if(savedRange&&editor.contains(savedRange.commonAncestorContainer)){r.setStart(savedRange.startContainer,savedRange.startOffset);r.setEnd(savedRange.endContainer,savedRange.endOffset);}
-    else{r.selectNodeContents(editor);r.collapse(false);}
-    sel.removeAllRanges();sel.addRange(r);
-    document.execCommand('insertHTML',false,`<p><img draggable="true" src="${safeImageAttr(url, false)}" style="width:100%;max-width:100%;height:auto;border-radius:12px;display:block;margin:16px auto"></p><p><br></p>`);
-    saveSel();
+    if(!sel) return;
+    sel.removeAllRanges();
+    if(savedCursorRange && editor.contains(savedCursorRange.commonAncestorContainer)) sel.addRange(savedCursorRange);
+    else { const range=document.createRange(); range.selectNodeContents(editor); range.collapse(false); sel.addRange(range); }
   };
-  editor.addEventListener('click',e=>{ if(e.target?.tagName==='IMG'){ selectedImage=e.target; editor.querySelectorAll('img').forEach(x=>x.style.outline=''); selectedImage.style.outline='2px solid #f59e0b'; const size=wrap.querySelector('.novel-ed-size'); if(size){size.value=parseInt(selectedImage.style.width)||100;wrap.querySelector('.novel-ed-size-label').textContent=size.value+'%';} } });
-  wrap.querySelectorAll('.novel-ed-format').forEach(b=>b.onclick=()=>{editor.focus();document.execCommand(b.dataset.cmd,false,null);});
+  const insertImageAtCursor=(url)=>{
+    restoreCursorPosition();
+    document.execCommand('insertHTML',false,`<p><img draggable="true" src="${safeImageAttr(url, false)}" style="width:100%;max-width:100%;height:auto;border-radius:12px;display:block;margin:16px auto"></p><p><br></p>`);
+    saveCursorPosition();
+  };
+  editor.addEventListener('mouseup',saveCursorPosition);
+  editor.addEventListener('keyup',saveCursorPosition);
+  editor.addEventListener('input',saveCursorPosition);
+  editor.addEventListener('blur',saveCursorPosition);
+  wrap.querySelector('.novel-ed-file').addEventListener('click',saveCursorPosition);
+  if(!wrap.dataset.extras){ wrap.dataset.extras='1'; knSetupEditorExtras(id, wrap, editor, opts); }
+  editor.addEventListener('click',e=>{ if(e.target?.tagName==='IMG'){ selectedImage=e.target; editor.querySelectorAll('img').forEach(x=>x.style.outline=''); selectedImage.style.outline='2px solid #f59e0b'; const size=wrap.querySelector('.novel-ed-size'); if(size){size.value=parseInt(selectedImage.style.width)||100;wrap.querySelector('.novel-ed-size-label').textContent=size.value+'%';} } else saveCursorPosition(); });
+  wrap.querySelectorAll('.novel-ed-format').forEach(b=>b.onclick=()=>{restoreCursorPosition();document.execCommand(b.dataset.cmd,false,null);saveCursorPosition();});
   wrap.querySelectorAll('.novel-ed-align').forEach(b=>b.onclick=()=>{editor.focus(); if(selectedImage){selectedImage.style.display='block';selectedImage.style.margin=b.dataset.align==='left'?'16px auto 16px 0':b.dataset.align==='right'?'16px 0 16px auto':'16px auto';}else document.execCommand('justify'+b.dataset.align[0].toUpperCase()+b.dataset.align.slice(1),false,null);});
   wrap.querySelector('.novel-ed-size').oninput=e=>{if(selectedImage){selectedImage.style.width=e.target.value+'%';selectedImage.style.maxWidth='100%';wrap.querySelector('.novel-ed-size-label').textContent=e.target.value+'%';}};
   editor.querySelectorAll('img').forEach(img=>img.draggable=true);
   editor.addEventListener('dragstart',e=>{if(e.target?.tagName==='IMG'){selectedImage=e.target;e.dataTransfer.setData('text/plain','novel-image');}});
   editor.addEventListener('dragover',e=>{if(e.target?.tagName==='IMG')e.preventDefault();});
   editor.addEventListener('drop',e=>{if(e.target?.tagName==='IMG' && selectedImage && selectedImage!==e.target){e.preventDefault();const target=e.target;const parent=target.parentNode;parent.insertBefore(selectedImage,target);}});
-  wrap.querySelector('.novel-ed-url').onclick=()=>{const url=prompt('Tempel link gambar (https://...)');if(url && /^https?:\/\//i.test(url)){insertImgAtCaret(url);}};
-  wrap.querySelector('.novel-ed-file').onchange=async e=>{const files=[...(e.target.files||[])];if(!files.length)return;const btn=wrap.querySelector('.novel-ed-file').parentElement;const old=btn.innerHTML;btn.innerHTML='Mengunggah...';btn.style.opacity='.6';try{for(const file of files){const url=await uploadToImgbb(file);if(url){insertImgAtCaret(url);}}showToast('Gambar berhasil ditambahkan');}catch(err){console.error(err);showToast('Gagal mengunggah gambar');}finally{btn.innerHTML=old;btn.style.opacity='1';e.target.value='';}};
+  wrap.querySelector('.novel-ed-url').onclick=()=>{saveCursorPosition();const url=prompt('Tempel link gambar (https://...)');if(url && /^https?:\/\//i.test(url)) insertImageAtCursor(url);};
+  wrap.querySelector('.novel-ed-file').onchange=async e=>{const files=[...(e.target.files||[])];if(!files.length)return;const btn=wrap.querySelector('.novel-ed-file').parentElement;const old=btn.innerHTML;btn.innerHTML='Mengunggah...';btn.style.opacity='.6';try{for(const file of files){const url=await uploadToImgbb(file);if(url) insertImageAtCursor(url);}showToast('Gambar berhasil ditambahkan tepat di posisi kursor');}catch(err){console.error(err);showToast('Gagal mengunggah gambar');}finally{btn.innerHTML=old;btn.style.opacity='1';e.target.value='';}};
 }
 
 async function optimizeImageFile(file) {
