@@ -5131,7 +5131,7 @@ async function openPromotionSuggestion(workId, opts) {
   document.getElementById('promotionLaterBtn').onclick = closePopup;
   document.getElementById('sendPromotionRequestBtn').onclick = () => {
     const jenis = work.type === 'komik' ? 'komik' : 'novel';
-    const link = location.origin + '/reader/' + encodeURIComponent(workId) + '?s=' + Date.now().toString(36);
+    const link = location.origin + '/reader/' + encodeURIComponent(workId);
     const teaser = String(work.teaser || '').trim();
     const pesan = [
       'Nama ' + jenis + ': ' + (work.title || 'Tanpa judul'),
@@ -6907,9 +6907,7 @@ async function shareWork(workId) {
   if (!workId) { showToast('Link karya tidak tersedia.'); return; }
   const work = currentWorksData && currentWorksData[String(workId)];
   const label = work?.type === 'novel' ? 'Novel' : 'Komik';
-  const shareBase = new URL(`/reader/${encodeURIComponent(String(workId))}`, window.location.origin).href;
-  // Kode unik di belakang link supaya WhatsApp/Telegram selalu mengambil preview baru (cover + teaser)
-  const shareUrl = shareBase + '?s=' + Date.now().toString(36);
+  const shareUrl = new URL(`/reader/${encodeURIComponent(String(workId))}`, window.location.origin).href;
   const done = () => showToast(`${label} siap dibagikan! Link sudah disalin, tinggal tempel.`);
 
   // Semua perangkat (HP & laptop): langsung salin URL, tanpa membuka menu berbagi.
@@ -7710,7 +7708,7 @@ async function renderReader(container, novelId, chapterId = null) {
   else if (chapters.length > 0) {
     // Langsung tampilkan chapter pertama tanpa render ulang halaman (dulu: ganti hash -> muat semuanya dua kali)
     currentChapter = chapters[0];
-    // URL sengaja dibiarkan /reader/<id> agar sama dengan link tombol Bagikan (preview cover konsisten)
+    try { history.replaceState(null, '', `/reader/${novelId}/${currentChapter.id}`); } catch (e) {}
   }
   if (currentChapter) markChapterRead(novelId, currentChapter.id);
 
