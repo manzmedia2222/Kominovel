@@ -5131,7 +5131,7 @@ async function openPromotionSuggestion(workId, opts) {
   if (isChapter && work.status !== 'publish') return;
   const label = work.type === 'komik' ? 'Komik' : 'Novel';
   const link = new URL(`/reader/${encodeURIComponent(String(workId))}`, window.location.origin).href;
-  const message = `${label} sudah tersedia di KomiNovel baca: ${link}`;
+  const message = `${label} ${work.title || 'Tanpa judul'} hadir di KomiNovel, baca sekarang: ${link}`;
   const modal = document.getElementById('modalContainer');
   const content = document.getElementById('modalContent');
   const baseClass = 'card-bg rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl scrollbar-thin';
@@ -6933,7 +6933,7 @@ async function shareWork(workId) {
   }
   const label = work?.type === 'novel' ? 'Novel' : 'Komik';
   const link = new URL(`/reader/${encodeURIComponent(String(workId))}`, window.location.origin).href;
-  const message = `${label} sudah tersedia di KomiNovel baca: ${link}`;
+  const message = `${label} ${work.title || 'Tanpa judul'} hadir di KomiNovel, baca sekarang: ${link}`;
   const done = () => showToast(`${label} siap dibagikan! Teks dan link sudah disalin.`);
   try {
     if (navigator.clipboard && window.isSecureContext) {
