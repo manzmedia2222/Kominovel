@@ -5131,18 +5131,11 @@ async function openPromotionSuggestion(workId, opts) {
   if (isChapter && work.status !== 'publish') return;
   const label = work.type === 'komik' ? 'Komik' : 'Novel';
   const safeWorkId = encodeURIComponent(String(workId));
-  const chapterId = isChapter ? String(opts.chapterId) : '';
-  const chapterNumber = isChapter && Number.isFinite(Number(opts.chapterNumber))
-    ? Number(opts.chapterNumber)
-    : null;
-  // Bagikan chapter langsung ke URL pembaca chapter; share karya tetap ke halaman karya.
-  const readerPath = isChapter && chapterId
-    ? `/reader/${safeWorkId}/${encodeURIComponent(chapterId)}`
-    : `/reader/${safeWorkId}`;
-  const link = new URL(readerPath, window.location.origin).href;
-  const chapterSuffix = isChapter
-    ? ` Ch ${chapterNumber ?? ''}`.trimEnd()
-    : '';
+  const chapterId = isChapter && opts.chapterId ? encodeURIComponent(String(opts.chapterId)) : '';
+  const chapterNumber = isChapter && Number.isFinite(Number(opts.chapterNumber)) ? Number(opts.chapterNumber) : null;
+  const linkPath = isChapter && chapterId ? `/reader/${safeWorkId}/${chapterId}` : `/reader/${safeWorkId}`;
+  const link = new URL(linkPath, window.location.origin).href;
+  const chapterSuffix = isChapter ? ` Ch ${chapterNumber ?? ''}`.trimEnd() : '';
   const message = `${label} ${work.title || 'Tanpa judul'}${chapterSuffix} hadir di KomiNovel, baca sekarang: ${link}`;
   const modal = document.getElementById('modalContainer');
   const content = document.getElementById('modalContent');
@@ -6956,6 +6949,32 @@ async function shareWork(workId) {
   } catch (e) {}
   fallbackCopyWorkUrl(message, done);
 }
+async function shareChapter(workId, chapterId, chapterNumber) {
+  if (!workId || !chapterId) { showToast('Link chapter tidak tersedia.'); return; }
+  let work = currentWorksData && currentWorksData[String(workId)];
+  if (!work) {
+    try {
+      const snap = await getDoc(doc(db, 'works', String(workId)));
+      if (snap.exists()) work = { id: snap.id, ...snap.data() };
+    } catch (e) {}
+  }
+  if (!work) { showToast('Karya tidak ditemukan.'); return; }
+  const label = work.type === 'novel' ? 'Novel' : 'Komik';
+  const number = Number(chapterNumber);
+  const suffix = Number.isFinite(number) && number > 0 ? ` Ch ${number}` : '';
+  const link = new URL(`/reader/${encodeURIComponent(String(workId))}/${encodeURIComponent(String(chapterId))}`, window.location.origin).href;
+  const message = `${label} ${work.title || 'Tanpa judul'}${suffix} hadir di KomiNovel, baca sekarang: ${link}`;
+  const done = () => showToast('Teks dan link chapter berhasil disalin!');
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(message);
+      done();
+      return;
+    }
+  } catch (e) {}
+  fallbackCopyWorkUrl(message, done);
+}
+window.shareChapter = shareChapter;
 window.shareWork = shareWork;
 function fallbackCopyWorkUrl(url, onDone) {
   try {
@@ -7879,7 +7898,10 @@ async function renderReader(container, novelId, chapterId = null) {
             ${currentChapter ? `
               <div class="flex justify-between items-start mb-4 gap-2 flex-wrap">
                 <div>${crumbHtml}<h2 class="text-lg md:text-xl font-bold">${chapterLabel} ${currentChapter.number}${currentChapter.title ? ': ' + currentChapter.title : ''}</h2>${(currentChapter.supportUrl || currentChapter.paymentUrl) ? `<a href="${escAttr(currentChapter.supportUrl || currentChapter.paymentUrl)}" target="_blank" rel="noopener noreferrer" class="chapter-support-link inline-flex mt-3 items-center gap-2"><i class="fas fa-heart"></i> ${escHtml(currentChapter.supportLabel || 'Dukung kreator / link terkait')} <i class="fas fa-external-link-alt text-[10px]"></i></a>` : ''}</div>
-                ${isKomik && currentChapter.images && currentChapter.images.length > 0 ? `<button onclick="toggleFullscreenReader()" class="bg-amber-500 text-black text-xs font-bold px-3 py-2 rounded-full hover:scale-105 transition"><i class="fas fa-expand"></i> Fullscreen</button>` : ''}
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button type="button" onclick="shareChapter('${escAttr(novelId)}','${escAttr(currentChapter.id)}',${Number(currentChapter.number) || 0})" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-2 rounded-full transition"><i class="fas fa-share-alt mr-1"></i>Bagikan Ch</button>
+                  ${isKomik && currentChapter.images && currentChapter.images.length > 0 ? `<button onclick="toggleFullscreenReader()" class="bg-amber-500 text-black text-xs font-bold px-3 py-2 rounded-full hover:scale-105 transition"><i class="fas fa-expand"></i> Fullscreen</button>` : ''}
+                </div>
               </div>
               ${work.type === 'novel' ? (() => {
                 const novelText = currentChapter.content || '';
