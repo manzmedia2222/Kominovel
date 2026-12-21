@@ -5130,8 +5130,20 @@ async function openPromotionSuggestion(workId, opts) {
   const isChapter = !!opts.chapterId;
   if (isChapter && work.status !== 'publish') return;
   const label = work.type === 'komik' ? 'Komik' : 'Novel';
-  const link = new URL(`/reader/${encodeURIComponent(String(workId))}`, window.location.origin).href;
-  const message = `${label} ${work.title || 'Tanpa judul'} hadir di KomiNovel, baca sekarang: ${link}`;
+  const safeWorkId = encodeURIComponent(String(workId));
+  const chapterId = isChapter ? String(opts.chapterId) : '';
+  const chapterNumber = isChapter && Number.isFinite(Number(opts.chapterNumber))
+    ? Number(opts.chapterNumber)
+    : null;
+  // Bagikan chapter langsung ke URL pembaca chapter; share karya tetap ke halaman karya.
+  const readerPath = isChapter && chapterId
+    ? `/reader/${safeWorkId}/${encodeURIComponent(chapterId)}`
+    : `/reader/${safeWorkId}`;
+  const link = new URL(readerPath, window.location.origin).href;
+  const chapterSuffix = isChapter
+    ? ` Ch ${chapterNumber ?? ''}`.trimEnd()
+    : '';
+  const message = `${label} ${work.title || 'Tanpa judul'}${chapterSuffix} hadir di KomiNovel, baca sekarang: ${link}`;
   const modal = document.getElementById('modalContainer');
   const content = document.getElementById('modalContent');
   const baseClass = 'card-bg rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl scrollbar-thin';
