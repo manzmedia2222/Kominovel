@@ -1415,6 +1415,22 @@ html[data-theme="light"] body::before{display:none!important}
 .start-reading-btn:hover{filter:brightness(1.06);transform:translateY(-2px)}
 .start-reading-btn:active{transform:translateY(0)}
 .start-reading-note{display:block;margin-top:12px;color:#737389;font-size:10px}
+
+/* Dedicated reading view: occupies the full viewport without browser-like gutters */
+body.komi-reading-body{overflow:hidden!important;padding:0!important}
+#readerContent.komi-reading-mode{position:fixed!important;inset:0!important;z-index:9990!important;width:100vw!important;height:100dvh!important;max-width:none!important;margin:0!important;padding:0!important;overflow-y:auto!important;overflow-x:hidden!important;border:0!important;border-radius:0!important;background:#090910!important;box-shadow:none!important;scrollbar-width:thin}
+#readerContent.komi-reading-mode>.reader-header,#readerContent.komi-reading-mode>#startReadingPanel,#readerContent.komi-reading-mode .reader-sidebar,#readerContent.komi-reading-mode .reader-comments{display:none!important}
+#readerContent.komi-reading-mode #readingArea{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;gap:0!important}
+#readerContent.komi-reading-mode #readingArea>.space-y-6{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+#readerContent.komi-reading-mode .reader-content{width:100%!important;max-width:none!important;min-height:100dvh!important;margin:0!important;padding:clamp(58px,7vw,82px) 0 36px!important;border:0!important;border-radius:0!important;background:#090910!important;box-shadow:none!important}
+#readerContent.komi-reading-mode .reader-content>div:first-child{padding-left:clamp(16px,4vw,54px)!important;padding-right:clamp(16px,4vw,54px)!important}
+#readerContent.komi-reading-mode .reader-images{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;gap:0!important}
+#readerContent.komi-reading-mode .reader-images img{display:block!important;width:100%!important;max-width:100%!important;height:auto!important;margin:0 auto!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+#readerContent.komi-reading-mode #novelChapterText{max-width:850px!important;margin:0 auto!important;padding:8px clamp(20px,6vw,72px) 48px!important}
+#readerContent.komi-reading-mode .komik-pager{padding:16px 18px 28px!important}
+.komi-reading-exit{position:fixed;z-index:10020;top:calc(12px + env(safe-area-inset-top));left:12px;display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:0 14px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(18,18,28,.88);color:#f8fafc;font-size:12px;font-weight:800;box-shadow:0 5px 20px #0005;backdrop-filter:blur(12px)}
+.komi-reading-exit:hover{border-color:rgba(251,191,36,.55);color:#fbbf24}
+@media(max-width:640px){#readerContent.komi-reading-mode .reader-content{padding-top:62px!important}#readerContent.komi-reading-mode #novelChapterText{padding-left:20px!important;padding-right:20px!important}.komi-reading-exit{top:calc(8px + env(safe-area-inset-top));left:8px;min-height:36px}}
 @media(max-width:640px){.start-reading-panel{min-height:0;flex-direction:column;gap:12px;padding:25px 20px 24px;text-align:center;border-radius:20px}.start-reading-art{flex-basis:auto;width:130px;height:120px}.start-reading-book{width:76px;height:76px;border-radius:23px;font-size:32px}.orbit-one{width:120px;height:65px}.orbit-two{width:94px;height:108px}.start-reading-copy{text-align:center}.start-reading-copy p{margin-left:auto;margin-right:auto}.start-reading-btn{width:100%;max-width:280px}.start-reading-note{margin-top:10px}}
 /* Halaman detail karya */
 .reader-header.card-bg{padding:clamp(16px,3vw,32px)!important}
@@ -3863,6 +3879,36 @@ document.getElementById('bottomMenuBtn')?.addEventListener('click', (e) => {
   e.stopPropagation();
   openMobileNav();
 });
+
+// ============================================================
+ // ===== MODE BACA KHUSUS KOMINOVEL ============================
+ // ============================================================
+window.enterKomiReadingMode = () => {
+  const rc = document.getElementById('readerContent');
+  const area = document.getElementById('readingArea');
+  if (!rc || !area || area.hidden) return;
+  rc.classList.add('komi-reading-mode');
+  document.body.classList.add('komi-reading-body');
+  if (!document.getElementById('komiReadingExit')) {
+    const btn = document.createElement('button');
+    btn.id = 'komiReadingExit';
+    btn.className = 'komi-reading-exit';
+    btn.type = 'button';
+    btn.innerHTML = '<i class="fas fa-arrow-left"></i><span>Keluar dari baca</span>';
+    btn.onclick = () => {
+      const currentReader = document.getElementById('readerContent');
+      currentReader?.classList.remove('komi-reading-mode');
+      document.body.classList.remove('komi-reading-body');
+      btn.remove();
+      const panel = document.getElementById('startReadingPanel');
+      const readingArea = document.getElementById('readingArea');
+      if (panel) panel.hidden = false;
+      if (readingArea) readingArea.hidden = true;
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    };
+    document.body.appendChild(btn);
+  }
+};
 
 // ============================================================
 // ===== FULLSCREEN READER ====================================
@@ -8038,10 +8084,11 @@ async function renderReader(container, novelId, chapterId = null) {
     const area = document.getElementById('readingArea');
     if (panel) panel.hidden = true;
     if (area) area.hidden = false;
+    window.enterKomiReadingMode?.();
     if (isKomik && currentChapter) setupKomikMode(novelId + '/' + currentChapter.id);
-    area?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
+  if (hasStartedReading) window.enterKomiReadingMode?.();
   if (isKomik && currentChapter && hasStartedReading) setupKomikMode(novelId + '/' + currentChapter.id);
 
   // Kontrol kenyamanan membaca novel; preferensi dan catatan tersimpan lokal per pengguna/perangkat.
