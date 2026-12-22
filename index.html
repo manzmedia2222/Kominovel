@@ -1398,12 +1398,24 @@ html[data-theme="light"] body::before{display:none!important}
 #mainContent .follow-btn.not-following{background:var(--ac)!important;color:var(--ac-ink)!important;border:1px solid var(--ac)!important}
 #mainContent .follow-btn.following{background:transparent!important;color:var(--ac)!important;border:1px solid var(--ac)!important}
 
-/* Tombol mulai baca pada halaman detail karya */
+/* Panel mulai baca: editorial, ringkas, dan responsif */
 .start-reading-panel[hidden],#readingArea[hidden]{display:none!important}
-.start-reading-panel{border:1px solid rgba(251,191,36,.22);background:linear-gradient(145deg,rgba(251,191,36,.07),rgba(23,23,39,.96))}
-.start-reading-icon{width:58px;height:58px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;border-radius:18px;background:rgba(251,191,36,.13);color:#fbbf24;font-size:24px}
-.start-reading-btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 30px;border-radius:999px;background:#fbbf24;color:#171717;font-size:14px;font-weight:900;box-shadow:0 8px 24px rgba(251,191,36,.16);transition:transform .18s,background .18s}
-.start-reading-btn:hover{background:#fcd34d;transform:translateY(-1px)}
+.start-reading-panel{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:clamp(22px,5vw,64px);min-height:245px;padding:clamp(24px,4vw,42px);border:1px solid rgba(251,191,36,.2);border-radius:24px;background:radial-gradient(ellipse at 18% 50%,rgba(251,191,36,.13),transparent 42%),linear-gradient(125deg,#1c1b2a 0%,#151522 58%,#191729 100%);box-shadow:0 18px 48px rgba(0,0,0,.2)}
+.start-reading-panel:after{content:"";position:absolute;z-index:-1;width:260px;height:260px;right:-110px;top:-145px;border:1px solid rgba(251,191,36,.12);border-radius:50%;box-shadow:0 0 0 28px rgba(251,191,36,.025),0 0 0 58px rgba(251,191,36,.02)}
+.start-reading-art{position:relative;flex:0 0 150px;height:150px;display:grid;place-items:center}
+.start-reading-book{position:relative;z-index:2;width:92px;height:92px;display:grid;place-items:center;border-radius:27px;color:#171717;font-size:39px;background:linear-gradient(145deg,#ffdf83,#f5a900);box-shadow:0 14px 35px rgba(245,158,11,.2),inset 0 2px 0 rgba(255,255,255,.55);transform:rotate(-7deg)}
+.start-reading-orbit{position:absolute;border:1px solid rgba(251,191,36,.25);border-radius:50%;transform:rotate(-22deg)}
+.orbit-one{width:145px;height:78px}.orbit-two{width:112px;height:132px;transform:rotate(42deg);border-color:rgba(251,191,36,.12)}
+.start-reading-spark{position:absolute;color:#fbbf24;font-size:23px}.spark-one{top:5px;right:4px}.spark-two{bottom:8px;left:3px;font-size:18px}
+.start-reading-copy{max-width:520px;text-align:left}
+.start-reading-eyebrow{display:inline-block;margin-bottom:10px;color:#fbbf24;font-size:10px;font-weight:900;letter-spacing:1.7px}
+.start-reading-copy h2{margin:0 0 9px;color:#f8fafc;font-size:clamp(23px,3vw,32px);line-height:1.15;font-weight:900;letter-spacing:-1px}
+.start-reading-copy p{max-width:440px;margin:0 0 20px;color:#a1a1b5;font-size:13px;line-height:1.7}
+.start-reading-btn{display:inline-flex;align-items:center;justify-content:center;min-height:47px;padding:0 25px;border:1px solid rgba(255,255,255,.18);border-radius:13px;background:linear-gradient(135deg,#fcd34d,#f59e0b);color:#171717;font-size:13px;font-weight:900;box-shadow:0 8px 22px rgba(245,158,11,.18);transition:transform .18s,filter .18s}
+.start-reading-btn:hover{filter:brightness(1.06);transform:translateY(-2px)}
+.start-reading-btn:active{transform:translateY(0)}
+.start-reading-note{display:block;margin-top:12px;color:#737389;font-size:10px}
+@media(max-width:640px){.start-reading-panel{min-height:0;flex-direction:column;gap:12px;padding:25px 20px 24px;text-align:center;border-radius:20px}.start-reading-art{flex-basis:auto;width:130px;height:120px}.start-reading-book{width:76px;height:76px;border-radius:23px;font-size:32px}.orbit-one{width:120px;height:65px}.orbit-two{width:94px;height:108px}.start-reading-copy{text-align:center}.start-reading-copy p{margin-left:auto;margin-right:auto}.start-reading-btn{width:100%;max-width:280px}.start-reading-note{margin-top:10px}}
 /* Halaman detail karya */
 .reader-header.card-bg{padding:clamp(16px,3vw,32px)!important}
 .reader-header.card-bg h1{font:800 clamp(1.4rem,1.1rem + 1.6vw,2.25rem)/1.15 var(--fh)!important;letter-spacing:-.03em;color:var(--tx)}
@@ -7860,7 +7872,7 @@ async function renderReader(container, novelId, chapterId = null) {
   const hasSavedPos = savedPos && savedPos.chapterId === currentChapter?.id && savedPos.scrollY > 100;
 
   const readingGateKey = 'kominovel_started_reading_' + novelId;
-  const hasStartedReading = (() => { try { return sessionStorage.getItem(readingGateKey) === '1'; } catch(e) { return false; } })();
+  const hasStartedReading = (() => { try { return localStorage.getItem(readingGateKey) === '1'; } catch(e) { return false; } })();
 
   container.innerHTML = `
     <div id="readerContent" class="card-anim">
@@ -7928,12 +7940,22 @@ async function renderReader(container, novelId, chapterId = null) {
           </details>
         </div>
       </div>
-      <div id="startReadingPanel" class="start-reading-panel card-bg rounded-2xl p-6 md:p-8 mb-6 text-center" ${hasStartedReading ? 'hidden' : ''}>
-        <div class="start-reading-icon"><i class="fas fa-book-open"></i></div>
-        <h2 class="text-xl md:text-2xl font-black mb-2">Siap untuk mulai membaca?</h2>
-        <p class="text-sm text-slate-400 mb-5">Tekan tombol di bawah untuk mulai menikmati ${work.type === 'novel' ? 'novel' : 'komik'} ini.</p>
-        <button type="button" id="startReadingBtn" class="start-reading-btn"><i class="fas fa-play mr-2"></i>Mulai Baca</button>
-      </div>
+      <section id="startReadingPanel" class="start-reading-panel mb-6" ${hasStartedReading ? 'hidden' : ''}>
+        <div class="start-reading-art" aria-hidden="true">
+          <div class="start-reading-orbit orbit-one"></div>
+          <div class="start-reading-orbit orbit-two"></div>
+          <div class="start-reading-book"><i class="fas fa-book-open"></i></div>
+          <span class="start-reading-spark spark-one">✦</span>
+          <span class="start-reading-spark spark-two">✧</span>
+        </div>
+        <div class="start-reading-copy">
+          <span class="start-reading-eyebrow"><i class="fas fa-bookmark mr-1"></i> RUANG BACA KOMINOVEL</span>
+          <h2>Waktunya masuk ke cerita.</h2>
+          <p>Semua sudah siap. Tekan tombol di bawah untuk mulai menikmati ${work.type === 'novel' ? 'novel' : 'komik'} ini.</p>
+          <button type="button" id="startReadingBtn" class="start-reading-btn"><i class="fas fa-play mr-2"></i>Mulai Baca <i class="fas fa-arrow-right ml-2"></i></button>
+          <span class="start-reading-note"><i class="fas fa-clock mr-1"></i> Lanjutkan membaca kapan saja.</span>
+        </div>
+      </section>
       <div id="readingArea" class="grid grid-cols-1 gap-6" ${hasStartedReading ? '' : 'hidden'}>
         <div class="space-y-6">
           <div class="reader-content card-bg rounded-2xl p-4 md:p-6">
@@ -8011,7 +8033,7 @@ async function renderReader(container, novelId, chapterId = null) {
 
   const startReadingBtn = document.getElementById('startReadingBtn');
   startReadingBtn?.addEventListener('click', () => {
-    try { sessionStorage.setItem(readingGateKey, '1'); } catch(e) {}
+    try { localStorage.setItem(readingGateKey, '1'); } catch(e) {}
     const panel = document.getElementById('startReadingPanel');
     const area = document.getElementById('readingArea');
     if (panel) panel.hidden = true;
