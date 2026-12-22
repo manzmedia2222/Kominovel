@@ -1816,7 +1816,7 @@ body.kn-reader-page #komiFloatRoot{display:none!important}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import { getAuth, signInAnonymously, GoogleAuthProvider, signInWithPopup, linkWithPopup, onAuthStateChanged, signOut, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc as _fs_setDoc, updateDoc as _fs_updateDoc, deleteDoc as _fs_deleteDoc, collection, addDoc as _fs_addDoc, getDocs, query, where, orderBy, onSnapshot, serverTimestamp, limit, increment, arrayUnion, arrayRemove, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getDocsFromCache } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc as _fs_setDoc, updateDoc as _fs_updateDoc, deleteDoc as _fs_deleteDoc, collection, addDoc as _fs_addDoc, getDocs, query, where, orderBy, onSnapshot, serverTimestamp, limit, increment, arrayUnion, arrayRemove, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getDocsFromCache, runTransaction } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging.js";
 
 const firebaseConfig = {
@@ -7777,15 +7777,42 @@ async function renderReader(container, novelId, chapterId = null) {
   }
   if (currentChapter) markChapterRead(novelId, currentChapter.id);
 
-  const viewKey = `viewed_${novelId}`;
-  const alreadyViewed = sessionStorage.getItem(viewKey);
-  if (!alreadyViewed) {
-    // Jalan di latar belakang, tidak menahan tampilan halaman
-    sessionStorage.setItem(viewKey, '1');
-    work.views = (work.views || 0) + 1;
-    updateDoc(doc(db, 'works', novelId), { views: increment(1), updatedAt: serverTimestamp() }).catch(() => {});
-    trackWorkActivity(novelId,'views',1).catch(() => {});
-  }
+  // Mode Anti-Spam Views dapat diaktifkan/nonaktifkan Admin dari Pengaturan.
+  // Saat ON: akun permanen hanya dihitung sekali per karya lintas perangkat/browser.
+  // Saat OFF: perilaku lama berbasis sessionStorage tetap digunakan.
+  (async () => {
+    try {
+      const antiSpamSnap = await getDoc(doc(db, 'settings', 'viewAntiSpam'));
+      const antiSpamEnabled = antiSpamSnap.exists() && antiSpamSnap.data().enabled === true;
+      if (antiSpamEnabled && currentUser && !currentUser.isAnonymous) {
+        const recordId = `${novelId}_${currentUser.uid}`;
+        const recordRef = doc(db, 'workViewDedupe', recordId);
+        const workRef = doc(db, 'works', novelId);
+        const counted = await runTransaction(db, async (tx) => {
+          const existing = await tx.get(recordRef);
+          if (existing.exists()) return false;
+          tx.set(recordRef, { workId: novelId, userId: currentUser.uid, createdAt: serverTimestamp() });
+          tx.update(workRef, { views: increment(1), updatedAt: serverTimestamp() });
+          return true;
+        });
+        if (counted) {
+          work.views = (work.views || 0) + 1;
+          trackWorkActivity(novelId, 'views', 1).catch(() => {});
+        }
+        return;
+      }
+      // Mode OFF atau pembaca tamu: aturan lama.
+      const viewKey = `viewed_${novelId}`;
+      if (!sessionStorage.getItem(viewKey)) {
+        sessionStorage.setItem(viewKey, '1');
+        work.views = (work.views || 0) + 1;
+        await updateDoc(doc(db, 'works', novelId), { views: increment(1), updatedAt: serverTimestamp() });
+        trackWorkActivity(novelId, 'views', 1).catch(() => {});
+      }
+    } catch (e) {
+      console.warn('[KomiNovel] Gagal mencatat views:', e);
+    }
+  })();
   if (currentUser && currentChapter) { Promise.resolve(addExp(EXP_PER_READ)).catch(() => {}); }
 
   const chapterLabel = work.type === 'novel' ? 'Chapter' : 'Eps';
@@ -9757,6 +9784,20 @@ async function renderAdminPanel(container) {
         </button>
       </div>
 
+      <!-- ===== MODE ANTI-SPAM VIEWS ===== -->
+      <div class="card-bg rounded-2xl p-6 mb-4 border border-amber-500/30">
+        <div class="flex items-center gap-3 mb-3">
+          <i class="fas fa-shield-alt text-amber-400 text-3xl"></i>
+          <div>
+            <h3 class="font-black text-lg">Mode Anti-Spam Views</h3>
+            <p class="text-xs text-slate-400">Batasi satu kontribusi views per akun untuk setiap karya.</p>
+          </div>
+        </div>
+        <div id="viewAntiSpamStatus" class="rounded-xl bg-slate-900/60 p-3 mb-3 text-sm">Memuat pengaturan...</div>
+        <button id="toggleViewAntiSpamBtn" type="button" disabled class="w-full bg-slate-700 text-white font-bold py-3 rounded-full">Memuat...</button>
+        <p class="text-[11px] text-slate-500 mt-3">ON: akun Google permanen dihitung maksimal satu kali per karya, termasuk saat berganti perangkat/browser. Akun tamu tetap memakai aturan sesi lama. OFF: kembali ke aturan views normal.</p>
+      </div>
+
       <!-- ===== UPDATE WAJIB ===== -->
       <div class="card-bg rounded-2xl p-6 mb-4 berlanjut-border">
         <div class="flex items-center gap-4 mb-3">
@@ -9850,6 +9891,42 @@ async function renderAdminPanel(container) {
         window.loadKomiSupportContacts?.();
       } catch(e) { console.error(e); showToast('Gagal menyimpan kontak. Periksa izin Firestore untuk settings/supportContacts.'); }
       finally { btn.disabled = false; btn.textContent = 'Simpan Kontak Bantuan'; }
+    };
+    const antiSpamStatusEl = document.getElementById('viewAntiSpamStatus');
+    const antiSpamBtn = document.getElementById('toggleViewAntiSpamBtn');
+    let antiSpamEnabled = false;
+    try {
+      const antiSpamSnap = await getDoc(doc(db, 'settings', 'viewAntiSpam'));
+      antiSpamEnabled = antiSpamSnap.exists() && antiSpamSnap.data().enabled === true;
+      antiSpamStatusEl.innerHTML = antiSpamEnabled
+        ? '<span class="font-black text-green-400">● AKTIF</span><p class="text-xs text-slate-400 mt-1">Satu akun hanya menyumbang satu views untuk setiap karya.</p>'
+        : '<span class="font-black text-slate-300">○ NONAKTIF</span><p class="text-xs text-slate-400 mt-1">Views mengikuti aturan normal berbasis sesi browser.</p>';
+      antiSpamBtn.disabled = false;
+      antiSpamBtn.className = `w-full ${antiSpamEnabled ? 'bg-red-600' : 'bg-green-600'} text-white font-bold py-3 rounded-full`;
+      antiSpamBtn.innerHTML = antiSpamEnabled ? '<i class="fas fa-toggle-on mr-2"></i>NONAKTIFKAN MODE ANTI-SPAM' : '<i class="fas fa-toggle-off mr-2"></i>AKTIFKAN MODE ANTI-SPAM';
+    } catch (e) {
+      antiSpamStatusEl.innerHTML = '<span class="text-red-300">Gagal membaca pengaturan. Periksa izin Firestore.</span>';
+      antiSpamBtn.disabled = true;
+    }
+    antiSpamBtn.onclick = async () => {
+      const next = !antiSpamEnabled;
+      if (!confirm(next ? 'Aktifkan Mode Anti-Spam Views? Setiap akun permanen hanya dihitung sekali per karya.' : 'Nonaktifkan Mode Anti-Spam Views dan kembalikan aturan views normal?')) return;
+      antiSpamBtn.disabled = true;
+      antiSpamBtn.textContent = 'Menyimpan...';
+      try {
+        await setDoc(doc(db, 'settings', 'viewAntiSpam'), { enabled: next, updatedAt: serverTimestamp(), updatedBy: currentUser?.uid || '' }, { merge: true });
+        antiSpamEnabled = next;
+        antiSpamStatusEl.innerHTML = antiSpamEnabled
+          ? '<span class="font-black text-green-400">● AKTIF</span><p class="text-xs text-slate-400 mt-1">Satu akun hanya menyumbang satu views untuk setiap karya.</p>'
+          : '<span class="font-black text-slate-300">○ NONAKTIF</span><p class="text-xs text-slate-400 mt-1">Views mengikuti aturan normal berbasis sesi browser.</p>';
+        antiSpamBtn.className = `w-full ${antiSpamEnabled ? 'bg-red-600' : 'bg-green-600'} text-white font-bold py-3 rounded-full`;
+        antiSpamBtn.innerHTML = antiSpamEnabled ? '<i class="fas fa-toggle-on mr-2"></i>NONAKTIFKAN MODE ANTI-SPAM' : '<i class="fas fa-toggle-off mr-2"></i>AKTIFKAN MODE ANTI-SPAM';
+        showToast(antiSpamEnabled ? 'Mode Anti-Spam Views aktif.' : 'Mode Anti-Spam Views nonaktif.');
+      } catch (e) {
+        console.error('Gagal mengubah Mode Anti-Spam Views:', e);
+        showToast('Gagal menyimpan. Periksa izin Firestore untuk settings/viewAntiSpam.');
+        antiSpamBtn.textContent = 'Coba lagi';
+      } finally { antiSpamBtn.disabled = false; }
     };
     document.getElementById('toggleMaintenanceBtn').onclick = () => {
       window.toggleMaintenance(!isOn);
