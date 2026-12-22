@@ -120,7 +120,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;background:
 .mobile-nav-item i{width:20px;text-align:center}
 .reader-fullscreen{position:fixed!important;inset:0!important;z-index:100!important;background:#000!important;margin:0!important;padding:0!important;overflow-y:auto!important;width:100vw!important}
 .reader-fullscreen .reader-content{max-width:100%!important;padding:0!important}
-.reader-fullscreen .reader-header,.reader-fullscreen .reader-sidebar,.reader-fullscreen .reader-comments{display:none!important}
+.reader-fullscreen .reader-header,.reader-fullscreen .reader-sidebar{display:none!important}
 .reader-fullscreen .reader-images img{border-radius:0!important;margin:0!important;width:100%!important}
 .reader-fullscreen .reader-images{gap:0!important}
 .fullscreen-btn{position:fixed;bottom:100px;right:16px;z-index:101;background:#fbbf24;color:#0f0f1a;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;border:none}
@@ -1419,7 +1419,14 @@ html[data-theme="light"] body::before{display:none!important}
 /* Dedicated reading view: occupies the full viewport without browser-like gutters */
 body.komi-reading-body{overflow:hidden!important;padding:0!important}
 #readerContent.komi-reading-mode{position:fixed!important;inset:0!important;z-index:9990!important;width:100vw!important;height:100dvh!important;max-width:none!important;margin:0!important;padding:0!important;overflow-y:auto!important;overflow-x:hidden!important;border:0!important;border-radius:0!important;background:#090910!important;box-shadow:none!important;scrollbar-width:thin}
-#readerContent.komi-reading-mode>.reader-header,#readerContent.komi-reading-mode>#startReadingPanel,#readerContent.komi-reading-mode .reader-sidebar,#readerContent.komi-reading-mode .reader-comments{display:none!important}
+#readerContent.komi-reading-mode>.reader-header,#readerContent.komi-reading-mode>#startReadingPanel,#readerContent.komi-reading-mode .reader-sidebar{display:none!important}
+#readerContent.komi-reading-mode .reader-comments,.reader-fullscreen .reader-comments{width:calc(100% - 24px);max-width:820px;margin:16px auto!important}
+#readerContent.komi-reading-mode .chapter-nav-wrap{max-width:820px;margin-left:auto;margin-right:auto;padding:0 12px}
+#readerContent.komi-reading-mode #readingArea{padding-bottom:calc(32px + env(safe-area-inset-bottom))!important}
+/* Notifikasi, popup, dan tombol tutup harus tampil di atas ruang baca */
+body.komi-reading-body #toast{z-index:10030!important}
+body.komi-reading-body #modalContainer{z-index:10025!important}
+body.komi-reading-body .fullscreen-close{z-index:10022!important}
 #readerContent.komi-reading-mode #readingArea{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;gap:0!important}
 #readerContent.komi-reading-mode #readingArea>.space-y-6{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
 #readerContent.komi-reading-mode .reader-content{width:100%!important;max-width:none!important;min-height:100dvh!important;margin:0!important;padding:clamp(58px,7vw,82px) 0 36px!important;border:0!important;border-radius:0!important;background:#090910!important;box-shadow:none!important}
@@ -3945,37 +3952,6 @@ window.toggleFullscreenReader = () => {
   }
 };
 
-let _knAutoScrollFrame = null, _knAutoScrollLast = 0, _knAutoScrollActive = false;
-window.toggleReaderAutoScroll = () => {
-  const btn = document.getElementById('autoScrollBtn');
-  if (_knAutoScrollActive) {
-    _knAutoScrollActive = false;
-    if (_knAutoScrollFrame) cancelAnimationFrame(_knAutoScrollFrame);
-    _knAutoScrollFrame = null;
-    if (btn) { btn.innerHTML = '<i class="fas fa-play"></i>'; btn.style.background = '#2563eb'; }
-    showToast('Auto scroll dihentikan');
-    return;
-  }
-  _knAutoScrollActive = true; _knAutoScrollLast = 0;
-  if (btn) { btn.innerHTML = '<i class="fas fa-pause"></i>'; btn.style.background = '#b45309'; }
-  showToast('Auto scroll dimulai');
-  const step = (ts) => {
-    if (!_knAutoScrollActive) return;
-    if (!_knAutoScrollLast) _knAutoScrollLast = ts;
-    const delta = Math.min(50, ts - _knAutoScrollLast); _knAutoScrollLast = ts;
-    const rc = document.getElementById('readerContent');
-    if (isFullscreenReader && rc) {
-      rc.scrollTop += delta * 0.035;
-      if (rc.scrollTop + rc.clientHeight >= rc.scrollHeight - 2) { window.toggleReaderAutoScroll(); showToast('Sudah sampai akhir bacaan'); return; }
-    } else {
-      window.scrollBy(0, delta * 0.035);
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) { window.toggleReaderAutoScroll(); showToast('Sudah sampai akhir bacaan'); return; }
-    }
-    _knAutoScrollFrame = requestAnimationFrame(step);
-  };
-  _knAutoScrollFrame = requestAnimationFrame(step);
-};
-
 // ============================================================
 // ===== GROUP MANAGER ========================================
 // ============================================================
@@ -6001,6 +5977,8 @@ async function renderCommunityPage(container) {
 async function renderPage() {
   if (communitySettingsUnsub) { try { communitySettingsUnsub(); } catch(e){} communitySettingsUnsub = null; }
   if (currentResumeBanner) { try { currentResumeBanner.remove(); } catch(e){} currentResumeBanner = null; }
+  document.body.classList.remove('komi-reading-body');
+  document.getElementById('komiReadingExit')?.remove();
   if (isFullscreenReader) {
     isFullscreenReader = false; document.body.style.overflow = '';
     const cb = document.getElementById('fullscreenClose');
@@ -7746,8 +7724,6 @@ function setupKomikMode(pageKey) {
     box.classList.toggle('mode-geser', manga);
     pager.hidden = !manga;
     document.querySelectorAll('[data-komik-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.komikMode === mode)));
-    const auto = document.getElementById('autoScrollBtn');
-    if (auto) { if (manga && _knAutoScrollActive) window.toggleReaderAutoScroll(); auto.style.display = manga ? 'none' : ''; }
     if (manga) requestAnimationFrame(() => goTo(page, false));
   };
   document.querySelectorAll('[data-komik-mode]').forEach(b => b.addEventListener('click', () => { write(MODE_KEY, b.dataset.komikMode); apply(b.dataset.komikMode); }));
@@ -8074,7 +8050,7 @@ async function renderReader(container, novelId, chapterId = null) {
           </div>` : ''}
         </div>
       </div>
-      ${isKomik && currentChapter && currentChapter.images && currentChapter.images.length > 0 ? `<button id="autoScrollBtn" class="fullscreen-btn" style="bottom:162px;background:#2563eb;color:white" onclick="toggleReaderAutoScroll()" title="Auto scroll"><i class="fas fa-play"></i></button><button id="fullscreenBtn" class="fullscreen-btn" onclick="toggleFullscreenReader()"><i class="fas fa-expand"></i></button>` : ''}
+      ${isKomik && currentChapter && currentChapter.images && currentChapter.images.length > 0 ? `<button id="fullscreenBtn" class="fullscreen-btn" onclick="toggleFullscreenReader()"><i class="fas fa-expand"></i></button>` : ''}
     </div>`;
 
   const startReadingBtn = document.getElementById('startReadingBtn');
