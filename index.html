@@ -1398,6 +1398,12 @@ html[data-theme="light"] body::before{display:none!important}
 #mainContent .follow-btn.not-following{background:var(--ac)!important;color:var(--ac-ink)!important;border:1px solid var(--ac)!important}
 #mainContent .follow-btn.following{background:transparent!important;color:var(--ac)!important;border:1px solid var(--ac)!important}
 
+/* Tombol mulai baca pada halaman detail karya */
+.start-reading-panel[hidden],#readingArea[hidden]{display:none!important}
+.start-reading-panel{border:1px solid rgba(251,191,36,.22);background:linear-gradient(145deg,rgba(251,191,36,.07),rgba(23,23,39,.96))}
+.start-reading-icon{width:58px;height:58px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;border-radius:18px;background:rgba(251,191,36,.13);color:#fbbf24;font-size:24px}
+.start-reading-btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 30px;border-radius:999px;background:#fbbf24;color:#171717;font-size:14px;font-weight:900;box-shadow:0 8px 24px rgba(251,191,36,.16);transition:transform .18s,background .18s}
+.start-reading-btn:hover{background:#fcd34d;transform:translateY(-1px)}
 /* Halaman detail karya */
 .reader-header.card-bg{padding:clamp(16px,3vw,32px)!important}
 .reader-header.card-bg h1{font:800 clamp(1.4rem,1.1rem + 1.6vw,2.25rem)/1.15 var(--fh)!important;letter-spacing:-.03em;color:var(--tx)}
@@ -7853,6 +7859,9 @@ async function renderReader(container, novelId, chapterId = null) {
   const savedPos = getReadingPos(novelId);
   const hasSavedPos = savedPos && savedPos.chapterId === currentChapter?.id && savedPos.scrollY > 100;
 
+  const readingGateKey = 'kominovel_started_reading_' + novelId;
+  const hasStartedReading = (() => { try { return sessionStorage.getItem(readingGateKey) === '1'; } catch(e) { return false; } })();
+
   container.innerHTML = `
     <div id="readerContent" class="card-anim">
       <div class="reader-header mb-6 flex flex-wrap justify-between items-center gap-2">
@@ -7919,7 +7928,13 @@ async function renderReader(container, novelId, chapterId = null) {
           </details>
         </div>
       </div>
-      <div class="grid grid-cols-1 gap-6">
+      <div id="startReadingPanel" class="start-reading-panel card-bg rounded-2xl p-6 md:p-8 mb-6 text-center" ${hasStartedReading ? 'hidden' : ''}>
+        <div class="start-reading-icon"><i class="fas fa-book-open"></i></div>
+        <h2 class="text-xl md:text-2xl font-black mb-2">Siap untuk mulai membaca?</h2>
+        <p class="text-sm text-slate-400 mb-5">Tekan tombol di bawah untuk mulai menikmati ${work.type === 'novel' ? 'novel' : 'komik'} ini.</p>
+        <button type="button" id="startReadingBtn" class="start-reading-btn"><i class="fas fa-play mr-2"></i>Mulai Baca</button>
+      </div>
+      <div id="readingArea" class="grid grid-cols-1 gap-6" ${hasStartedReading ? '' : 'hidden'}>
         <div class="space-y-6">
           <div class="reader-content card-bg rounded-2xl p-4 md:p-6">
             ${currentChapter ? `
@@ -7994,7 +8009,18 @@ async function renderReader(container, novelId, chapterId = null) {
       ${isKomik && currentChapter && currentChapter.images && currentChapter.images.length > 0 ? `<button id="autoScrollBtn" class="fullscreen-btn" style="bottom:162px;background:#2563eb;color:white" onclick="toggleReaderAutoScroll()" title="Auto scroll"><i class="fas fa-play"></i></button><button id="fullscreenBtn" class="fullscreen-btn" onclick="toggleFullscreenReader()"><i class="fas fa-expand"></i></button>` : ''}
     </div>`;
 
-  if (isKomik && currentChapter) setupKomikMode(novelId + '/' + currentChapter.id);
+  const startReadingBtn = document.getElementById('startReadingBtn');
+  startReadingBtn?.addEventListener('click', () => {
+    try { sessionStorage.setItem(readingGateKey, '1'); } catch(e) {}
+    const panel = document.getElementById('startReadingPanel');
+    const area = document.getElementById('readingArea');
+    if (panel) panel.hidden = true;
+    if (area) area.hidden = false;
+    if (isKomik && currentChapter) setupKomikMode(novelId + '/' + currentChapter.id);
+    area?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  if (isKomik && currentChapter && hasStartedReading) setupKomikMode(novelId + '/' + currentChapter.id);
 
   // Kontrol kenyamanan membaca novel; preferensi dan catatan tersimpan lokal per pengguna/perangkat.
   if (!isKomik && currentChapter) {
