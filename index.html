@@ -1876,9 +1876,10 @@ try {
 } catch (e) { db = getFirestore(app); }
 const googleProvider = new GoogleAuthProvider();
 
-const APP_VERSION = '1.18.1';
-const APP_BUILD_ID = 'kn-admin-decoy-20261113';
+const APP_VERSION = '1.18.2';
+const APP_BUILD_ID = 'kn-1182-reader-pagination-webp-20261229';
 const APP_VERSION_NOTES = [
+  'v1.18.2 — Daftar karya memakai pagination 4 item per halaman; rating menampilkan distribusi bintang 1–5; gambar di area baca tidak bisa diperbesar; upload gambar raster lokal otomatis dikonversi ke WebP.',
   'v1.18.1 — PEMISAHAN RUTE ADMIN: /admin menjadi halaman peringatan/decoy tanpa login dan tanpa pengalihan; login admin hanya melalui /muan. Menu Promosi, Upload, dan Ultah di panel admin dihapus; peringatan hukum tetap muncul sebelum dashboard dibuka.',
   'v1.17 — PENGUATAN KEAMANAN: login admin wajib melalui Firebase Authentication dan role admin/owner yang sudah ditetapkan di Firestore; sesi admin tidak lagi dipercaya dari localStorage; URL gambar publik divalidasi sebelum ditampilkan.',
   'v1.16 — Narasi TTS otomatis mendeteksi dialog, tanda baca, dan perkiraan emosi; mode baca novel lebih nyaman serta satu link bebas per chapter/episode.',
@@ -3637,45 +3638,29 @@ function attachNovelEditor(id, opts) {
 
 async function optimizeImageFile(file) {
   if (!file || !file.type || !file.type.startsWith('image/')) return file;
-  // Semua gambar raster lokal dicoba untuk dikompres; GIF animasi dan SVG dipertahankan agar tidak rusak.
-  if (/image\/(gif|svg\+xml)/i.test(file.type)) return file;
   let img;
   try { img = await _loadImageForCompression(file); }
-  catch (e) { console.warn('Kompresi dilewati:', e); return file; }
+  catch (e) { console.warn('Konversi WebP gagal:', e); throw new Error('Gambar tidak dapat dikonversi ke WebP. Coba file gambar lain.'); }
   const originalW = img.naturalWidth || img.width;
   const originalH = img.naturalHeight || img.height;
-  if (!originalW || !originalH) return file;
+  if (!originalW || !originalH) throw new Error('Resolusi gambar tidak valid.');
   const scale = Math.min(1, IMAGE_MAX_DIMENSION / Math.max(originalW, originalH));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(originalW * scale));
   canvas.height = Math.max(1, Math.round(originalH * scale));
   const ctx = canvas.getContext('2d', { alpha: true });
-  if (!ctx) return file;
-  // PNG/WebP tetap punya alpha; JPEG cocok untuk foto/cover tanpa transparansi.
-  const keepAlpha = file.type.toLowerCase() === 'image/png' || file.type.toLowerCase() === 'image/webp';
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  if (!ctx) throw new Error('Browser tidak mendukung konversi gambar.');
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  let outputType = keepAlpha ? 'image/webp' : 'image/jpeg';
   let blob = null;
-  for (const quality of [0.86, 0.80, 0.74, 0.68]) {
-    blob = await _canvasToBlob(canvas, outputType, quality);
-    if (blob && (blob.size <= IMAGE_TARGET_BYTES || quality === 0.68)) break;
+  for (const quality of [0.88,0.82,0.76,0.70,0.64]) {
+    blob = await _canvasToBlob(canvas, 'image/webp', quality);
+    if (blob && blob.type === 'image/webp' && (blob.size <= IMAGE_TARGET_BYTES || quality === 0.64)) break;
   }
-  // Jika browser tidak mendukung format target, coba JPEG sebagai fallback.
-  if (!blob || !blob.size || (keepAlpha && blob.type !== 'image/webp')) {
-    outputType = 'image/jpeg';
-    for (const quality of [0.84, 0.78, 0.70]) {
-      blob = await _canvasToBlob(canvas, outputType, quality);
-      if (blob && (blob.size <= IMAGE_TARGET_BYTES || quality === 0.70)) break;
-    }
-  }
-  // Jangan mengganti file jika hasilnya tidak lebih kecil secara bermakna.
-  if (!blob || !blob.size || blob.size >= file.size * 0.95) return file;
-  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+  if (!blob || !blob.size || blob.type !== 'image/webp') throw new Error('Konversi WebP tidak didukung pada browser ini.');
   const baseName = String(file.name || 'gambar').replace(/\.[^.]+$/, '');
-  const optimized = new File([blob], `${baseName}-optimized.${ext}`, { type: blob.type || outputType, lastModified: Date.now() });
-  console.info(`[KomiNovel] Gambar dikompres: ${(file.size/1024/1024).toFixed(2)} MB → ${(optimized.size/1024).toFixed(0)} KB`);
+  const optimized = new File([blob], `${baseName}.webp`, { type: 'image/webp', lastModified: Date.now() });
+  console.info(`[KomiNovel] WebP: ${(file.size/1024/1024).toFixed(2)} MB → ${(optimized.size/1024).toFixed(0)} KB`);
   return optimized;
 }
 // Pool upload terbatas agar beberapa gambar diproses bersamaan tanpa membanjiri API.
@@ -6173,7 +6158,30 @@ async function renderSemuaKarya(container, type = 'komik') {
       list.innerHTML = `<div class="col-span-full card-bg rounded-2xl p-12 text-center"><i class="fas ${icon} text-5xl ${color}/50 mb-3"></i><p class="text-slate-300">Belum ada ${label.toLowerCase()} yang dipublikasikan.</p></div>`;
       return;
     }
-    renderWorkList(list, works, new Set(), true);
+    const pageSize = 4;
+    let page = 1;
+    const totalPages = Math.max(1, Math.ceil(works.length / pageSize));
+    const paintPage = () => {
+      const start = (page - 1) * pageSize;
+      renderWorkList(list, works.slice(start, start + pageSize), new Set(), true);
+      let pager = document.getElementById('knWorksPager');
+      if (!pager) { pager = document.createElement('nav'); pager.id = 'knWorksPager'; pager.className = 'flex items-center justify-center flex-wrap gap-2 mt-5'; pager.setAttribute('aria-label', `Halaman semua ${label}`); list.insertAdjacentElement('afterend', pager); }
+      const visible = [];
+      const add = n => visible.push(`<button type="button" data-page="${n}" class="min-w-9 h-9 px-3 rounded-lg border text-sm font-bold ${n===page?'bg-cyan-700 border-cyan-500 text-white':'card-bg border-slate-700 text-slate-300'}">${n}</button>`);
+      if (totalPages <= 3) { for (let n=1;n<=totalPages;n++) add(n); }
+      else {
+        add(1);
+        if (page > 2) visible.push('<span class="text-slate-500 px-1">…</span>');
+        if (page > 1 && page < totalPages) add(page);
+        if (page < totalPages - 1) visible.push('<span class="text-slate-500 px-1">…</span>');
+        add(totalPages);
+      }
+      pager.innerHTML = `<button type="button" data-dir="prev" ${page===1?'disabled':''} class="h-9 px-3 rounded-lg card-bg border border-slate-700 text-sm disabled:opacity-30"><i class="fas fa-chevron-left"></i></button>${visible.join('')}<button type="button" data-dir="next" ${page===totalPages?'disabled':''} class="h-9 px-3 rounded-lg card-bg border border-slate-700 text-sm disabled:opacity-30"><i class="fas fa-chevron-right"></i></button><span class="w-full text-center text-xs text-slate-500 mt-1">Halaman ${page} dari ${totalPages} · ${works.length} ${label.toLowerCase()}</span>`;
+      pager.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('click',()=>{page=Number(btn.dataset.page);paintPage();}));
+      pager.querySelector('[data-dir="prev"]')?.addEventListener('click',()=>{if(page>1){page--;paintPage();}});
+      pager.querySelector('[data-dir="next"]')?.addEventListener('click',()=>{if(page<totalPages){page++;paintPage();}});
+    };
+    paintPage();
   } catch (e) {
     console.error(`Gagal memuat semua ${label.toLowerCase()}:`, e);
     list.innerHTML = `<div class="col-span-full card-bg rounded-2xl p-8 text-center text-slate-400">${label} gagal dimuat. Silakan coba lagi.</div>`;
@@ -8023,7 +8031,7 @@ async function renderReader(container, novelId, chapterId = null) {
                   <button type="button" id="readerNoteToggle"><i class="fas fa-sticky-note"></i> Catatan pribadi</button>
                   <div id="readerNotePanel" hidden><textarea id="readerNoteInput" rows="3" placeholder="Tulis catatanmu untuk chapter ini..."></textarea><div class="novel-note-footer"><span>Catatan tersimpan di perangkat ini</span><button type="button" id="readerNoteSave">Simpan catatan</button></div></div>
                 </div>`;
-              })() : `<div class="komik-mode-switch"><button type="button" data-komik-mode="scroll"><i class="fas fa-arrows-alt-v mr-1"></i>Mode Scroll</button><button type="button" data-komik-mode="geser"><i class="fas fa-book-open mr-1"></i>Mode Manga</button></div><div class="reader-images grid grid-cols-1 gap-4">${(currentChapter.images || []).map(img => `<img src="${safeImageAttr(img, false)}" class="w-full rounded-lg hover:shadow-2xl transition cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(img))}','${escAttr(currentChapter.title || chapterLabel + ' ' + currentChapter.number)}')">`).join('')}</div><div class="komik-pager" hidden><button type="button" data-page="next">‹ Lanjut</button><span class="komik-page-count"></span><button type="button" data-page="prev">Balik ›</button></div>`}
+              })() : `<div class="komik-mode-switch"><button type="button" data-komik-mode="scroll"><i class="fas fa-arrows-alt-v mr-1"></i>Mode Scroll</button><button type="button" data-komik-mode="geser"><i class="fas fa-book-open mr-1"></i>Mode Manga</button></div><div class="reader-images grid grid-cols-1 gap-4">${(currentChapter.images || []).map(img => `<img src="${safeImageAttr(img, false)}" class="w-full rounded-lg reader-page-image" draggable="false">`).join('')}</div><div class="komik-pager" hidden><button type="button" data-page="next">‹ Lanjut</button><span class="komik-page-count"></span><button type="button" data-page="prev">Balik ›</button></div>`}
             ` : '<p class="text-slate-400">Pilih chapter.</p>'}
           </div>
           ${currentChapter ? (() => {
@@ -8352,6 +8360,9 @@ async function renderReader(container, novelId, chapterId = null) {
           <div class="flex">${[1,2,3,4,5].map(n => `<i class="fas fa-star ${n <= Math.round(avg) ? 'text-amber-400' : 'text-slate-600'}"></i>`).join('')}</div>
           <p class="text-xs text-slate-400">${arr.length} rating</p>
         </div>
+      </div>
+      <div class="grid grid-cols-[26px_1fr_34px] gap-x-2 gap-y-1.5 mb-3 items-center">
+        ${[5,4,3,2,1].map(star=>{const count=arr.filter(r=>Number(r.rating)===star).length;const pct=arr.length?Math.round(count/arr.length*100):0;return `<span class="text-xs text-slate-400">${star}★</span><div class="h-2.5 rounded-full bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-amber-400" style="width:${pct}%"></div></div><span class="text-[11px] text-slate-400 text-right">${count}</span>`}).join('')}
       </div>
       <div class="flex flex-wrap gap-1">
         ${arr.map(r => {
@@ -10416,4 +10427,10 @@ function initGlobalReleaseNotifications(){
 
 
 <style id="komi-float-drag-overrides">#komiFloatRoot{touch-action:auto}</style>
+
+<style id="kn-v1182-reader-image-lock">
+/* Area baca hanya untuk membaca; zoom/click gambar tetap tersedia di editor kreator. */
+#readingArea .reader-images img,#readingArea .novel-chapter-text img{pointer-events:none!important;cursor:default!important;transform:none!important;transition:none!important;user-select:none!important;-webkit-user-drag:none!important;}
+#readingArea .reader-images img:hover,#readingArea .novel-chapter-text img:hover{transform:none!important;scale:1!important;box-shadow:none!important;}
+</style>
 </body>
