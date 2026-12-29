@@ -1889,7 +1889,7 @@ window.getKomiMascotPopupConfig = async () => {
 
 
 const APP_VERSION = '1.18.2';
-const APP_BUILD_ID = 'kn-1182-reader-recommendations-banner-webp-fix-20261229';
+const APP_BUILD_ID = 'kn-1182-popup-embed-parser-remove-version-notes-20261229';
 const APP_VERSION_NOTES = [
   'v1.18.2 — Pagination 4 karya untuk daftar publik dan proses pengerjaan; rating 1–5 tampil dengan bar yang jelas; rekomendasi karya ditambahkan di halaman baca; setiap karya dibuka melalui panel Mulai Baca; popup sambutan dapat diganti admin; upload perangkat wajib dikonversi ke WebP.',
   'v1.18.1 — PEMISAHAN RUTE ADMIN: /admin menjadi halaman peringatan/decoy tanpa login dan tanpa pengalihan; login admin hanya melalui /muan. Menu Promosi, Upload, dan Ultah di panel admin dihapus; peringatan hukum tetap muncul sebelum dashboard dibuka.',
@@ -9988,24 +9988,13 @@ async function renderAdminPanel(container) {
       <div class="card-bg rounded-2xl p-6 mb-4 max-w-lg mx-auto card-anim">
         <h3 class="font-black text-lg mb-2"><i class="fas fa-image text-amber-400 mr-2"></i>Gambar Popup Sambutan</h3>
         <p class="text-xs text-slate-400 mb-3">Ganti gambar maskot sambutan yang muncul saat pengunjung membuka KomiNovel. Masukkan URL gambar atau upload dari perangkat.</p>
-        <input id="mascotPopupImageUrl" type="url" placeholder="https://.../gambar.webp" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm mb-3">
+        <input id="mascotPopupImageUrl" type="text" inputmode="url" autocomplete="off" placeholder="Tempel URL gambar atau kode embed HTML dari ImgBB" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm mb-2">
+        <p class="text-[11px] text-slate-400 mb-3">Bisa tempel kode <code>&lt;a&gt;&lt;img&gt;</code> sekaligus. KomiNovel otomatis mengambil URL gambar dari atribut <code>src</code>.</p>
         <input id="mascotPopupImageFile" type="file" accept="image/*" class="w-full text-xs text-slate-300 mb-3">
         <div id="mascotPopupImagePreview" class="rounded-xl overflow-hidden bg-slate-900/70 p-2 mb-3 text-center text-xs text-slate-500">Preview gambar sambutan</div>
         <button id="saveMascotPopupImage" type="button" class="w-full bg-amber-500 text-black font-black py-2.5 rounded-full"><i class="fas fa-save mr-2"></i>Simpan Gambar Sambutan</button>
       </div>
 
-      <!-- ===== VERSION INFO ===== -->
-      <div class="card-bg rounded-2xl p-6 max-w-lg mx-auto card-anim">
-        <h3 class="font-bold mb-4">Info & Setting</h3>
-        <div class="bg-blue-900/20 border border-blue-600/40 rounded-xl p-4 mb-4">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="version-badge"><i class="fas fa-code-branch"></i>v${APP_VERSION}</span>
-          </div>
-          <p class="text-xs text-slate-400 mb-2">Catatan update:</p>
-          <ul class="text-xs text-slate-300 space-y-1">
-            ${APP_VERSION_NOTES.map(n => `<li>• ${n}</li>`).join('')}
-          </ul>
-        </div>
         <label class="block text-sm font-semibold mb-1">Nomor WA Admin Utama</label>
         <input id="adminWANumber" type="text" value="${localStorage.getItem('adminWA') || WA_NUMBER}" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm mb-4">
         <label class="block text-sm font-semibold mb-1">Kontak WhatsApp Bantuan Komi</label>
@@ -10024,6 +10013,8 @@ async function renderAdminPanel(container) {
     const mascotUrlInput = document.getElementById('mascotPopupImageUrl');
     const mascotFileInput = document.getElementById('mascotPopupImageFile');
     const mascotPreview = document.getElementById('mascotPopupImagePreview');
+    // Terima direct URL maupun kode embed (mis. ImgBB <a><img src="..."></a>).
+    bindSmartUrlInput(mascotUrlInput, false);
     try {
       const mascotSnap = await getDoc(doc(db, 'settings', 'mascotPopup'));
       const currentMascotUrl = mascotSnap.exists() ? (mascotSnap.data().imageUrl || '') : '';
@@ -10050,7 +10041,8 @@ async function renderAdminPanel(container) {
     };
     document.getElementById('saveMascotPopupImage').onclick = async () => {
       const raw = mascotUrlInput.value.trim();
-      const url = safeImageSource(raw);
+      const extracted = extractFirstImageUrl(raw);
+      const url = safeImageSource(extracted || raw);
       if (!url) { showToast('Masukkan URL gambar yang valid atau upload gambar.'); return; }
       const btn = document.getElementById('saveMascotPopupImage');
       btn.disabled = true; btn.textContent = 'Menyimpan...';
