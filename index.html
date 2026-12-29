@@ -1889,7 +1889,7 @@ window.getKomiMascotPopupConfig = async () => {
 
 
 const APP_VERSION = '1.18.2';
-const APP_BUILD_ID = 'kn-1182-popup-embed-parser-remove-version-notes-20261229';
+const APP_BUILD_ID = 'kn-1182-randomized-recommendations-20261229';
 const APP_VERSION_NOTES = [
   'v1.18.2 — Pagination 4 karya untuk daftar publik dan proses pengerjaan; rating 1–5 tampil dengan bar yang jelas; rekomendasi karya ditambahkan di halaman baca; setiap karya dibuka melalui panel Mulai Baca; popup sambutan dapat diganti admin; upload perangkat wajib dikonversi ke WebP.',
   'v1.18.1 — PEMISAHAN RUTE ADMIN: /admin menjadi halaman peringatan/decoy tanpa login dan tanpa pengalihan; login admin hanya melalui /muan. Menu Promosi, Upload, dan Ultah di panel admin dihapus; peringatan hukum tetap muncul sebelum dashboard dibuka.',
@@ -8123,9 +8123,20 @@ async function renderReader(container, novelId, chapterId = null) {
       const all = await getWorksByTypeCached(targetType);
       const eligible = all.filter(w => (w.type || 'komik') === targetType && !isNonPublish(w) && !isTakedown(w) && w.id !== novelId);
       const fromAuthor = eligible.filter(w => w.authorId && w.authorId === work.authorId);
-      let picks = fromAuthor.length + 1 > 2
-        ? fromAuthor.sort((a,b)=>(Number(b.views)||0)-(Number(a.views)||0)).slice(0,4)
-        : eligible.filter(w => w.authorId !== work.authorId).sort((a,b)=>(Number(b.views)||0)-(Number(a.views)||0)).slice(0,4);
+      const fromOtherAuthors = eligible.filter(w => w.authorId !== work.authorId);
+      // Acak ulang setiap halaman karya dibuka agar rekomendasi tidak monoton.
+      // Gunakan karya kreator yang sama hanya jika tersedia lebih dari 2 karya;
+      // jika tidak, ambil dari kreator lain. Fisher-Yates menghasilkan urutan acak.
+      const shuffleWorks = items => {
+        const shuffled = [...items];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return shuffled;
+      };
+      const recommendationPool = fromAuthor.length > 2 ? fromAuthor : fromOtherAuthors;
+      const picks = shuffleWorks(recommendationPool).slice(0, 4);
       if (!picks.length) {
         recList.innerHTML = '<div class="col-span-full card-bg rounded-xl p-5 text-center text-slate-400 text-sm">Belum ada rekomendasi untuk saat ini.</div>';
         return;
