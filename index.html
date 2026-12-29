@@ -1889,7 +1889,7 @@ window.getKomiMascotPopupConfig = async () => {
 
 
 const APP_VERSION = '1.18.2';
-const APP_BUILD_ID = 'kn-1182-randomized-recommendations-20261229';
+const APP_BUILD_ID = 'kn-1182-country-selector-20261229';
 const APP_VERSION_NOTES = [
   'v1.18.2 — Pagination 4 karya untuk daftar publik dan proses pengerjaan; rating 1–5 tampil dengan bar yang jelas; rekomendasi karya ditambahkan di halaman baca; setiap karya dibuka melalui panel Mulai Baca; popup sambutan dapat diganti admin; upload perangkat wajib dikonversi ke WebP.',
   'v1.18.1 — PEMISAHAN RUTE ADMIN: /admin menjadi halaman peringatan/decoy tanpa login dan tanpa pengalihan; login admin hanya melalui /muan. Menu Promosi, Upload, dan Ultah di panel admin dihapus; peringatan hukum tetap muncul sebelum dashboard dibuka.',
@@ -2437,6 +2437,12 @@ function openBanModal(uid, username, onDone) {
 }
 
 // ===== TAG KARYA ===========================================
+const WORK_COUNTRIES = [{value:'ID',label:'🇮🇩 Indonesia',flag:'🇮🇩'},{value:'MY',label:'🇲🇾 Malaysia',flag:'🇲🇾'}];
+function countryField(id, selected = 'ID') {
+  const value = selected === 'MY' ? 'MY' : 'ID';
+  return `<div class="bg-slate-900/50 border border-emerald-500/30 rounded-xl p-3"><label class="block text-xs font-semibold text-emerald-400 mb-2">Negara Asal Karya <span class="text-red-400">*</span></label><select id="${id}" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"><option value="ID" ${value==='ID'?'selected':''}>🇮🇩 Indonesia</option><option value="MY" ${value==='MY'?'selected':''}>🇲🇾 Malaysia</option></select></div>`;
+}
+function countryFlag(w) { return w?.country === 'MY' ? '🇲🇾' : '🇮🇩'; }
 const DEFAULT_TAGS = ['Manga', 'Webtoon', 'Komik', 'Novel'];
 let customTags = [];
 function workTags(w) { return Array.isArray(w?.tags) ? w.tags.filter(Boolean).slice(0, 1) : []; }
@@ -2498,7 +2504,7 @@ function coverTags(w, cls = 'text-[10px]') {
   const tag = workTags(w)[0];
   if (!tag) return '';
   const top = workStatusBadge(w) ? '2.25rem' : '.5rem';
-  return `<span class="${cls} px-2 py-0.5 rounded-md font-bold shadow truncate pointer-events-none" style="position:absolute;left:.5rem;top:${top};max-width:55%;z-index:5;background:${tagColor(tag)}!important;color:#fff!important">${escHtml(tag)}</span>`;
+  return `<span class="${cls} px-2 py-0.5 rounded-md font-bold shadow truncate pointer-events-none" style="position:absolute;left:.5rem;top:${top};max-width:55%;z-index:5;background:${tagColor(tag)}!important;color:#fff!important">${escHtml(tag)}</span><span class="text-sm px-1 py-0.5 rounded shadow pointer-events-none" title="Negara asal" style="position:absolute;right:.5rem;top:.5rem;z-index:5;background:rgba(15,23,42,.8)">${countryFlag(w)}</span>`;
 }
 function tagBadges(w, cls = 'text-[10px]') {
   return workTags(w).map(t => `<span class="${cls} px-2 py-0.5 rounded-full font-bold bg-sky-700 text-white">#${escHtml(t)}</span>`).join('');
@@ -4533,6 +4539,7 @@ window.openEditWorkModal = async (wid) => {
       </div>
       ${categoryChipsField('editWCategories', parseCategories(w.category))}
       ${tagField('editWTags', workTags(w))}
+      ${countryField('editWCountry', w.country || 'ID')}
       <div style="background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.2); border-radius:12px; padding:12px;">
         <label class="block text-sm font-semibold mb-1" style="color:#fbbf24;"><i class="fas fa-mug-hot mr-1"></i>Link Dukungan Karya</label>
         <select id="editSupportPlatform" style="width:100%;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:8px 12px;color:#fff;margin-bottom:8px;">
@@ -4702,7 +4709,7 @@ window.openEditWorkModal = async (wid) => {
     btn.innerHTML = '<span class="uploading-spinner"></span>Menyimpan...';
     try {
       await updateDoc(doc(db, 'works', wid), {
-        title, teaser, type, category, tags, description: desc,
+        title, teaser, type, category, tags, country: document.getElementById('editWCountry')?.value || 'ID', description: desc,
         coverURL, bannerURL, status, isTamat,
         saweriaLink: (document.getElementById('editWSaweria')?.value || '').trim(), saweria: (document.getElementById('editWSaweria')?.value || '').trim(),
         supportLink: { url:(document.getElementById('editWSaweria')?.value || '').trim(), platform:document.getElementById('editSupportPlatform')?.value || 'Saweria', label:(document.getElementById('editSupportLabel')?.value || '').trim() },
@@ -9040,6 +9047,7 @@ async function renderCreatorDashboard(container) {
         <div><label class="block text-sm font-semibold mb-1">Banner Komik/Novel (opsional)</label><input id="uploadWorkBanner" type="url" placeholder="Link banner khusus karya (kosong = gunakan cover)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"></div>
         ${categoryChipsField('uploadCategories')}
         ${tagField('uploadTags')}
+        ${countryField('uploadWorkCountry', 'ID')}
         <div style="background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.2); border-radius:12px; padding:12px;">
           <label class="block text-sm font-semibold mb-1" style="color:#fbbf24;"><i class="fas fa-mug-hot mr-1"></i>Link Dukungan Karya (Opsional)</label>
           <select id="uploadSupportPlatform" style="width:100%;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:8px 12px;color:#fff;margin-bottom:8px;"><option>Saweria</option><option>Trakteer</option><option>Ko-fi</option><option>PayPal</option><option>Lainnya</option></select>
@@ -9079,7 +9087,7 @@ async function renderCreatorDashboard(container) {
       btn.disabled = true; btn.innerHTML = '<span class="uploading-spinner"></span>Menyimpan...';
       try {
         const createdWorkRef = await addDoc(collection(db,'works'), {
-          title, teaser, type, category, tags, description: desc, coverURL, bannerURL, status: 'nonpublish',
+          title, teaser, type, category, tags, country: document.getElementById('uploadWorkCountry')?.value || 'ID', description: desc, coverURL, bannerURL, status: 'nonpublish',
           authorId: currentUser.uid, authorName: userProfile.username || 'Kreator',
           authorPhotoURL: userProfile.photoURL || '', authorSosmed: userProfile.sosmed || {},
           authorLevel: userProfile.level || 1, authorFollowerCount: userProfile.followerCount || 0,
@@ -9820,6 +9828,7 @@ async function renderAdminPanel(container) {
         <select id="adminUploadType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"><option value="novel">Novel</option><option value="komik">Komik</option></select>
         ${categoryChipsField('adminUploadCategories')}
         ${tagField('adminUploadTags')}
+        ${countryField('adminUploadCountry', 'ID')}
         <textarea id="adminUploadDesc" rows="3" placeholder="Sinopsis" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"></textarea>
         ${coverField('adminUploadCover')}
         <button id="adminUploadSubmit" class="w-full bg-amber-500 text-black font-bold py-3 rounded-full hover:scale-105 transition">Upload</button>
@@ -9838,7 +9847,7 @@ async function renderAdminPanel(container) {
       const tags = getSelectedCats('adminUploadTags');
       if (!tags.length) { showToast('Pilih 1 Tipe Karya'); return; }
       const newAdminWorkRef = await addDoc(collection(db,'works'), {
-        title, teaser, type, category, tags, description: desc, coverURL, bannerURL: (document.getElementById('adminUploadBanner')?.value || '').trim(), status: 'publish',
+        title, teaser, type, category, tags, country: document.getElementById('adminUploadCountry')?.value || 'ID', description: desc, coverURL, bannerURL: (document.getElementById('adminUploadBanner')?.value || '').trim(), status: 'publish',
         authorId: currentUser?.uid || 'admin', authorName: userProfile?.username || 'Admin',
         authorPhotoURL: userProfile?.photoURL || '', authorSosmed: userProfile?.sosmed || {},
         authorLevel: MAX_LEVEL, authorFollowerCount: userProfile?.followerCount || 0,
