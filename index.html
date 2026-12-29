@@ -1875,11 +1875,23 @@ try {
   db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 } catch (e) { db = getFirestore(app); }
 const googleProvider = new GoogleAuthProvider();
+// Gambar popup sambutan dapat diubah admin melalui settings/mascotPopup.
+window.getKomiMascotPopupConfig = async () => {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'mascotPopup'));
+    const url = snap.exists() ? String(snap.data().imageUrl || '').trim() : '';
+    return { imageUrl: url || 'https://i.ibb.co.com/cSCZLDtg/Maskot-Rubah-Menyapa-di-Komi-Novel.png' };
+  } catch (e) {
+    console.warn('Pengaturan popup maskot tidak dapat dimuat:', e);
+    return { imageUrl: 'https://i.ibb.co.com/cSCZLDtg/Maskot-Rubah-Menyapa-di-Komi-Novel.png' };
+  }
+};
+
 
 const APP_VERSION = '1.18.2';
-const APP_BUILD_ID = 'kn-1182-reader-pagination-webp-20261229';
+const APP_BUILD_ID = 'kn-1182-reader-recommendations-banner-webp-fix-20261229';
 const APP_VERSION_NOTES = [
-  'v1.18.2 — Daftar karya memakai pagination 4 item per halaman; rating menampilkan distribusi bintang 1–5; gambar di area baca tidak bisa diperbesar; upload gambar raster lokal otomatis dikonversi ke WebP.',
+  'v1.18.2 — Pagination 4 karya untuk daftar publik dan proses pengerjaan; rating 1–5 tampil dengan bar yang jelas; rekomendasi karya ditambahkan di halaman baca; setiap karya dibuka melalui panel Mulai Baca; popup sambutan dapat diganti admin; upload perangkat wajib dikonversi ke WebP.',
   'v1.18.1 — PEMISAHAN RUTE ADMIN: /admin menjadi halaman peringatan/decoy tanpa login dan tanpa pengalihan; login admin hanya melalui /muan. Menu Promosi, Upload, dan Ultah di panel admin dihapus; peringatan hukum tetap muncul sebelum dashboard dibuka.',
   'v1.17 — PENGUATAN KEAMANAN: login admin wajib melalui Firebase Authentication dan role admin/owner yang sudah ditetapkan di Firestore; sesi admin tidak lagi dipercaya dari localStorage; URL gambar publik divalidasi sebelum ditampilkan.',
   'v1.16 — Narasi TTS otomatis mendeteksi dialog, tanda baca, dan perkiraan emosi; mode baca novel lebih nyaman serta satu link bebas per chapter/episode.',
@@ -3682,9 +3694,10 @@ async function uploadToImgbb(file) {
   if (file.size > IMGBB_MAX_MB * 1024 * 1024) throw new Error(`Ukuran file asli > ${IMGBB_MAX_MB} MB`);
   await _ibbAcquireUploadSlot();
   try {
-    const prepared = await optimizeImageFile(file).catch(err => {
-      console.warn('Kompresi gagal, memakai file asli:', err); return file;
-    });
+    const prepared = await optimizeImageFile(file);
+    if (!prepared || prepared.type !== 'image/webp' || !/\.webp$/i.test(prepared.name || '')) {
+      throw new Error('Upload dibatalkan: gambar wajib dikonversi ke WebP.');
+    }
     return await _ibbDoUpload(prepared);
   } finally {
     _ibbReleaseUploadSlot();
@@ -6125,7 +6138,35 @@ async function renderBaru(container, type = currentContentType) {
       list.innerHTML = `<div class="col-span-full card-bg rounded-2xl p-12 text-center"><i class="fas ${icon} text-5xl ${color}/50 mb-3"></i><p class="text-slate-300">Belum ada ${label.toLowerCase()} yang sedang dalam proses pengerjaan.</p></div>`;
       return;
     }
-    renderWorkList(list, works, new Set(), true);
+    const pageSize = 4;
+    let page = 1;
+    const totalPages = Math.max(1, Math.ceil(works.length / pageSize));
+    const paintPage = () => {
+      renderWorkList(list, works.slice((page - 1) * pageSize, page * pageSize), new Set(), true);
+      let pager = document.getElementById('knWorksPager');
+      if (!pager) {
+        pager = document.createElement('nav');
+        pager.id = 'knWorksPager';
+        pager.className = 'flex items-center justify-center flex-wrap gap-2 mt-5';
+        pager.setAttribute('aria-label', `Halaman proses pengerjaan ${label}`);
+        list.insertAdjacentElement('afterend', pager);
+      }
+      const nums = [];
+      const add = n => nums.push(`<button type="button" data-page="${n}" class="min-w-9 h-9 px-3 rounded-lg border text-sm font-bold ${n===page?'bg-cyan-700 border-cyan-500 text-white':'card-bg border-slate-700 text-slate-300'}">${n}</button>`);
+      if (totalPages <= 3) for (let n=1;n<=totalPages;n++) add(n);
+      else {
+        add(1);
+        if (page > 2) nums.push('<span class="text-slate-500 px-1">…</span>');
+        if (page > 1 && page < totalPages) add(page);
+        if (page < totalPages - 1) nums.push('<span class="text-slate-500 px-1">…</span>');
+        add(totalPages);
+      }
+      pager.innerHTML = `<button type="button" data-dir="prev" ${page===1?'disabled':''} class="h-9 px-3 rounded-lg card-bg border border-slate-700 text-sm disabled:opacity-30"><i class="fas fa-chevron-left"></i></button>${nums.join('')}<button type="button" data-dir="next" ${page===totalPages?'disabled':''} class="h-9 px-3 rounded-lg card-bg border border-slate-700 text-sm disabled:opacity-30"><i class="fas fa-chevron-right"></i></button><span class="w-full text-center text-xs text-slate-500 mt-1">Halaman ${page} dari ${totalPages} · ${works.length} ${label.toLowerCase()}</span>`;
+      pager.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('click',()=>{page=Number(btn.dataset.page);paintPage();}));
+      pager.querySelector('[data-dir="prev"]')?.addEventListener('click',()=>{if(page>1){page--;paintPage();}});
+      pager.querySelector('[data-dir="next"]')?.addEventListener('click',()=>{if(page<totalPages){page++;paintPage();}});
+    };
+    paintPage();
   } catch (e) {
     console.error('Gagal memuat proses pengerjaan:', e);
     list.innerHTML = `<div class="col-span-full card-bg rounded-2xl p-8 text-center text-slate-400">${label} gagal dimuat. Silakan coba lagi.</div>`;
@@ -6262,7 +6303,6 @@ async function renderJadiKreator(container) {
           <div class="flex justify-between"><span class="text-slate-400">Status Login</span><span class="${isLoggedIn ? 'text-green-400' : 'text-red-400'}">${isLoggedIn ? '✓ Login' : '✗ Belum'}</span></div>
         </div>
         ${!isLoggedIn ? `<div class="mt-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-3 text-sm text-yellow-200"><i class="fas fa-exclamation-triangle mr-2"></i>Login Google dulu sebelum ajukan permohonan!</div>` : ''}
-        <div class="mt-4 bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-xs text-green-200"><i class="fab fa-whatsapp mr-2"></i>Tombol di atas akan membuka WhatsApp Admin (<b>${WA_NUMBER}</b>) dengan pesan otomatis.</div>
       </div>
     </div>`;
 }
@@ -7902,7 +7942,9 @@ async function renderReader(container, novelId, chapterId = null) {
   const hasSavedPos = savedPos && savedPos.chapterId === currentChapter?.id && savedPos.scrollY > 100;
 
   const readingGateKey = 'kominovel_started_reading_' + novelId;
-  const hasStartedReading = (() => { try { return localStorage.getItem(readingGateKey) === '1'; } catch(e) { return false; } })();
+  // Setiap kali halaman karya dibuka, tampilkan panel Mulai Baca terlebih dahulu.
+  // Riwayat/posisi baca tetap disimpan, tetapi tidak otomatis membuka area reader.
+  const hasStartedReading = false;
 
   container.innerHTML = `
     <div id="readerContent" class="card-anim">
@@ -8048,7 +8090,7 @@ async function renderReader(container, novelId, chapterId = null) {
           ${currentChapter ? `
           <div class="reader-comments card-bg rounded-2xl p-4 md:p-6">
             <h3 class="font-bold mb-4 text-amber-400"><i class="fas fa-star mr-2"></i>Rating & Komentar</h3>
-            <div id="ratingSummary" class="mb-4"></div>
+            <div id="ratingSummary" class="mb-4 rounded-xl border border-amber-500/20 bg-slate-900/70 p-4"></div>
             <div class="flex items-center gap-2 mb-4" id="ratingStars">${[1,2,3,4,5].map(n => `<i class="fas fa-star text-2xl star-rating text-slate-600" data-star="${n}"></i>`).join('')}<span id="ratingText" class="text-sm text-slate-400 ml-2">Pilih</span></div>
             <div class="flex gap-2"><input id="commentInput" type="text" placeholder="Komentar..." class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm focus:border-amber-500 transition"><button id="submitComment" class="bg-amber-500 text-black px-5 py-2 rounded-xl font-bold text-sm hover:scale-105 transition">Kirim</button></div>
           </div>
@@ -8060,6 +8102,41 @@ async function renderReader(container, novelId, chapterId = null) {
       </div>
       ${isKomik && currentChapter && currentChapter.images && currentChapter.images.length > 0 ? `<button id="fullscreenBtn" class="fullscreen-btn" onclick="toggleFullscreenReader()"><i class="fas fa-expand"></i></button>` : ''}
     </div>`;
+
+  // Rekomendasi minimal empat karya sejenis. Jika kreator memiliki lebih dari
+  // dua karya pada kategori ini, prioritaskan karya kreator tersebut.
+  container.insertAdjacentHTML('beforeend', `
+    <section id="knReaderRecommendations" class="mt-8">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <div><h3 class="text-lg font-black"><i class="fas fa-bookmark text-amber-400 mr-2"></i>Rekomendasi ${work.type === 'novel' ? 'Novel' : 'Komik'}</h3>
+        <p class="text-xs text-slate-400 mt-1">Temukan cerita lainnya untuk dibaca.</p></div>
+      </div>
+      <div id="knReaderRecommendationList" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
+        <div class="col-span-full card-bg rounded-xl p-5 text-center text-slate-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat rekomendasi...</div>
+      </div>
+    </section>`);
+  (async () => {
+    const targetType = work.type === 'novel' ? 'novel' : 'komik';
+    const recList = document.getElementById('knReaderRecommendationList');
+    if (!recList) return;
+    try {
+      const all = await getWorksByTypeCached(targetType);
+      const eligible = all.filter(w => (w.type || 'komik') === targetType && !isNonPublish(w) && !isTakedown(w) && w.id !== novelId);
+      const fromAuthor = eligible.filter(w => w.authorId && w.authorId === work.authorId);
+      let picks = fromAuthor.length + 1 > 2
+        ? fromAuthor.sort((a,b)=>(Number(b.views)||0)-(Number(a.views)||0)).slice(0,4)
+        : eligible.filter(w => w.authorId !== work.authorId).sort((a,b)=>(Number(b.views)||0)-(Number(a.views)||0)).slice(0,4);
+      if (!picks.length) {
+        recList.innerHTML = '<div class="col-span-full card-bg rounded-xl p-5 text-center text-slate-400 text-sm">Belum ada rekomendasi untuk saat ini.</div>';
+        return;
+      }
+      picks.forEach(w => { currentWorksData[w.id] = w; });
+      renderWorkList(recList, picks, new Set(), true);
+    } catch (err) {
+      console.warn('Rekomendasi gagal dimuat:', err);
+      recList.innerHTML = '<div class="col-span-full card-bg rounded-xl p-5 text-center text-slate-400 text-sm">Rekomendasi belum dapat dimuat.</div>';
+    }
+  })();
 
   const startReadingBtn = document.getElementById('startReadingBtn');
   startReadingBtn?.addEventListener('click', () => {
@@ -8361,8 +8438,8 @@ async function renderReader(container, novelId, chapterId = null) {
           <p class="text-xs text-slate-400">${arr.length} rating</p>
         </div>
       </div>
-      <div class="grid grid-cols-[26px_1fr_34px] gap-x-2 gap-y-1.5 mb-3 items-center">
-        ${[5,4,3,2,1].map(star=>{const count=arr.filter(r=>Number(r.rating)===star).length;const pct=arr.length?Math.round(count/arr.length*100):0;return `<span class="text-xs text-slate-400">${star}★</span><div class="h-2.5 rounded-full bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-amber-400" style="width:${pct}%"></div></div><span class="text-[11px] text-slate-400 text-right">${count}</span>`}).join('')}
+      <div class="kn-rating-bars" style="display:flex;flex-direction:column;gap:10px;margin:12px 0 16px;width:100%">
+        ${[5,4,3,2,1].map(star=>{const count=arr.filter(r=>Number(r.rating)===star).length;const pct=arr.length?Math.round(count/arr.length*100):0;return `<div class="kn-rating-row" style="display:grid;grid-template-columns:34px minmax(0,1fr) 28px;align-items:center;gap:10px;width:100%;min-height:16px"><span style="font-size:12px;color:#cbd5e1;white-space:nowrap">${star} ★</span><div style="height:10px;width:100%;background:#334155;border-radius:999px;overflow:hidden;display:block"><div style="height:100%;width:${pct}%;min-width:${count ? '5px' : '0'};background:linear-gradient(90deg,#f59e0b,#fbbf24);border-radius:999px"></div></div><span style="font-size:11px;color:#cbd5e1;text-align:right">${count}</span></div>`}).join('')}
       </div>
       <div class="flex flex-wrap gap-1">
         ${arr.map(r => {
@@ -9907,6 +9984,16 @@ async function renderAdminPanel(container) {
         <button id="saveCommunityLinks" class="mt-4 w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-full transition"><i class="fas fa-save mr-2"></i>Simpan Link Komunitas</button>
       </div>
 
+      <!-- ===== POPUP SAMBUTAN / BANNER ===== -->
+      <div class="card-bg rounded-2xl p-6 mb-4 max-w-lg mx-auto card-anim">
+        <h3 class="font-black text-lg mb-2"><i class="fas fa-image text-amber-400 mr-2"></i>Gambar Popup Sambutan</h3>
+        <p class="text-xs text-slate-400 mb-3">Ganti gambar maskot sambutan yang muncul saat pengunjung membuka KomiNovel. Masukkan URL gambar atau upload dari perangkat.</p>
+        <input id="mascotPopupImageUrl" type="url" placeholder="https://.../gambar.webp" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm mb-3">
+        <input id="mascotPopupImageFile" type="file" accept="image/*" class="w-full text-xs text-slate-300 mb-3">
+        <div id="mascotPopupImagePreview" class="rounded-xl overflow-hidden bg-slate-900/70 p-2 mb-3 text-center text-xs text-slate-500">Preview gambar sambutan</div>
+        <button id="saveMascotPopupImage" type="button" class="w-full bg-amber-500 text-black font-black py-2.5 rounded-full"><i class="fas fa-save mr-2"></i>Simpan Gambar Sambutan</button>
+      </div>
+
       <!-- ===== VERSION INFO ===== -->
       <div class="card-bg rounded-2xl p-6 max-w-lg mx-auto card-anim">
         <h3 class="font-bold mb-4">Info & Setting</h3>
@@ -9934,6 +10021,47 @@ async function renderAdminPanel(container) {
       document.getElementById('communityGroupUrl').value = communityData.groupUrl || 'https://chat.whatsapp.com/HskcrYy3nrR7dG3qkI0T0k';
       document.getElementById('communityChannelUrl').value = communityData.channelUrl || 'https://whatsapp.com/channel/0029Vb95Rol8vd1TjvMvYT2p';
     } catch (e) { console.warn('Gagal memuat link komunitas:', e); }
+    const mascotUrlInput = document.getElementById('mascotPopupImageUrl');
+    const mascotFileInput = document.getElementById('mascotPopupImageFile');
+    const mascotPreview = document.getElementById('mascotPopupImagePreview');
+    try {
+      const mascotSnap = await getDoc(doc(db, 'settings', 'mascotPopup'));
+      const currentMascotUrl = mascotSnap.exists() ? (mascotSnap.data().imageUrl || '') : '';
+      mascotUrlInput.value = currentMascotUrl;
+      if (currentMascotUrl) mascotPreview.innerHTML = `<img src="${safeImageAttr(currentMascotUrl,false)}" alt="Preview popup" style="max-height:190px;max-width:100%;margin:auto;border-radius:12px" onerror="this.parentElement.textContent='Gambar tidak dapat dimuat'">`;
+    } catch(e) { console.warn('Gagal memuat gambar sambutan:',e); }
+    mascotUrlInput.oninput = () => {
+      const url = safeImageSource(mascotUrlInput.value.trim());
+      mascotPreview.innerHTML = url ? `<img src="${safeImageAttr(url,false)}" alt="Preview popup" style="max-height:190px;max-width:100%;margin:auto;border-radius:12px" onerror="this.parentElement.textContent='Gambar tidak dapat dimuat'">` : 'Preview gambar sambutan';
+    };
+    mascotFileInput.onchange = async () => {
+      const file = mascotFileInput.files?.[0];
+      if (!file) return;
+      mascotPreview.textContent = 'Mengonversi dan mengunggah WebP...';
+      try {
+        const url = await uploadToImgbb(file);
+        mascotUrlInput.value = url;
+        mascotPreview.innerHTML = `<img src="${safeImageAttr(url,false)}" alt="Preview popup" style="max-height:190px;max-width:100%;margin:auto;border-radius:12px">`;
+        showToast('Gambar sambutan berhasil diunggah sebagai WebP');
+      } catch(err) {
+        mascotPreview.textContent = 'Gagal: ' + err.message;
+        showToast('Gagal mengunggah gambar sambutan: ' + err.message, 5000);
+      }
+    };
+    document.getElementById('saveMascotPopupImage').onclick = async () => {
+      const raw = mascotUrlInput.value.trim();
+      const url = safeImageSource(raw);
+      if (!url) { showToast('Masukkan URL gambar yang valid atau upload gambar.'); return; }
+      const btn = document.getElementById('saveMascotPopupImage');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      try {
+        await setDoc(doc(db, 'settings', 'mascotPopup'), { imageUrl:url, updatedAt:serverTimestamp(), updatedBy:currentUser?.uid || '' }, { merge:true });
+        showToast('Gambar popup sambutan berhasil diperbarui untuk semua pengunjung.');
+      } catch(err) {
+        console.error(err); showToast('Gagal menyimpan gambar. Periksa izin Firestore settings/mascotPopup.');
+      } finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save mr-2"></i>Simpan Gambar Sambutan'; }
+    };
+
     document.getElementById('saveCommunityLinks').onclick = async () => {
       const groupUrl = document.getElementById('communityGroupUrl').value.trim();
       const channelUrl = document.getElementById('communityChannelUrl').value.trim();
@@ -10299,7 +10427,15 @@ function initGlobalReleaseNotifications(){
   ov.addEventListener('click',function(e){ if(e.target===ov) closeIt(); });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape' && ov.classList.contains('show')) closeIt(); });
   var img=ov.querySelector('img');
-  function go(){ setTimeout(openIt,400); }
+  async function go(){
+    try {
+      if (window.getKomiMascotPopupConfig) {
+        var cfg = await window.getKomiMascotPopupConfig();
+        if (cfg && cfg.imageUrl) img.src = cfg.imageUrl;
+      }
+    } catch(e) {}
+    setTimeout(openIt,400);
+  }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go();
 })();
 </script>
