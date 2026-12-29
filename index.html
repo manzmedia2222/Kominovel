@@ -2454,7 +2454,7 @@ window.pickOneTag = (el) => {
 function tagField(id, selected = []) {
   selected = selected.slice(0, 1);
   return `<div class="bg-slate-900/50 border border-sky-500/30 rounded-xl p-3">
-    <label class="block text-xs font-semibold text-sky-400 mb-2">Tag (pilih 1) <span class="text-red-400">* wajib untuk komik</span></label>
+    <label class="block text-xs font-semibold text-sky-400 mb-2">Tipe Karya (pilih 1) <span class="text-red-400">*</span></label>
     <div id="${id}" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">${allTagNames(selected).map(t => tagChipHtml(t, selected.includes(t))).join('')}</div>
     <div class="flex gap-2 mt-2">
       <input type="text" id="${id}-new" maxlength="20" placeholder="Buat tag sendiri" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" onkeydown="if(event.key==='Enter'){event.preventDefault();window.addCustomTag('${id}')}">
@@ -4514,10 +4514,6 @@ window.openEditWorkModal = async (wid) => {
         <p class="text-xs text-slate-500 mt-1"><span id="editTeaserCount">${(w.teaser || '').length}</span>/150</p>
       </div>
       <div>
-        <label class="block text-sm font-semibold mb-1">Tipe <span class="text-red-400">*</span></label>
-        <select id="editWType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">${opts}</select>
-      </div>
-      <div>
         <label class="block text-sm font-semibold mb-1">Banner Komik/Novel (opsional)</label>
         <input id="editWBanner" type="url" value="${escAttr(w.bannerURL || '')}" placeholder="Link banner khusus; kosong = gunakan cover" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">
       </div>
@@ -4683,24 +4679,24 @@ window.openEditWorkModal = async (wid) => {
   document.getElementById('saveEditW').onclick = async () => {
     const title = document.getElementById('editWTitle').value.trim();
     const teaser = document.getElementById('editWTeaser').value.trim();
-    const type = document.getElementById('editWType').value;
+    const tags = getSelectedCats('editWTags');
+    const type = tags[0]?.toLowerCase() === 'novel' || (canN && !canK) ? 'novel' : 'komik';
     const status = document.getElementById('editWStatus').value;
     const isTamat = document.getElementById('editWTamat').value === 'true';
     const cats = getSelectedCats('editWCategories');
     const category = cats.join(', ');
-    const tags = getSelectedCats('editWTags');
     const desc = document.getElementById('editWDesc').value.trim();
     const coverURL = safeImageSource(window[`_editWCover_cover`] || extractFirstImageUrl(urlInput.value));
     const rawBannerURL = (document.getElementById('editWBanner')?.value || '').trim();
     const bannerURL = rawBannerURL ? safeImageSource(rawBannerURL) : '';
 
     if (rawBannerURL && !bannerURL) { showToast('URL banner harus menggunakan http:// atau https:// yang valid.'); return; }
-    if (!title || !teaser || cats.length === 0 || !coverURL) {
+    if (!title || !teaser || cats.length === 0 || !coverURL || !tags.length) {
       showToast('Lengkapi semua field bertanda *');
       return;
     }
     if (teaser.length > 150) { showToast('Teaser max 150'); return; }
-    if (type === 'komik' && !tags.length) { showToast('Komik wajib pilih 1 tag'); return; }
+    if (!tags.length) { showToast('Pilih 1 Tipe Karya'); return; }
     const btn = document.getElementById('saveEditW');
     btn.disabled = true;
     btn.innerHTML = '<span class="uploading-spinner"></span>Menyimpan...';
@@ -9042,7 +9038,6 @@ async function renderCreatorDashboard(container) {
         <div><label class="block text-sm font-semibold mb-1">Judul <span class="text-red-400">*</span></label><input id="uploadTitle" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm focus:border-amber-500 transition"></div>
         <div><label class="block text-sm font-semibold mb-1">Teaser <span class="text-red-400">*</span> <span class="text-xs text-slate-500">(maks 150)</span></label><input id="uploadTeaser" type="text" maxlength="150" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm focus:border-amber-500 transition"><p class="text-xs text-slate-500 mt-1"><span id="teaserCount">0</span>/150</p></div>
         <div><label class="block text-sm font-semibold mb-1">Banner Komik/Novel (opsional)</label><input id="uploadWorkBanner" type="url" placeholder="Link banner khusus karya (kosong = gunakan cover)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm"></div>
-        <div><label class="block text-sm font-semibold mb-1">Tipe <span class="text-red-400">*</span></label><select id="uploadType" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-sm">${opts}</select></div>
         ${categoryChipsField('uploadCategories')}
         ${tagField('uploadTags')}
         <div style="background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.2); border-radius:12px; padding:12px;">
@@ -9068,18 +9063,18 @@ async function renderCreatorDashboard(container) {
     document.getElementById('uploadSubmit').onclick = async () => {
       const title = document.getElementById('uploadTitle').value.trim();
       const teaser = document.getElementById('uploadTeaser').value.trim();
-      const type = document.getElementById('uploadType').value;
+      const tags = getSelectedCats('uploadTags');
+      const type = tags[0]?.toLowerCase() === 'novel' || (canN && !canK) ? 'novel' : 'komik';
       const cats = getSelectedCats('uploadCategories');
       const category = cats.join(', ');
-      const tags = getSelectedCats('uploadTags');
       const desc = document.getElementById('uploadDesc').value.trim();
       const coverURL = safeImageSource(getCoverValue('uploadCover'));
       const rawBannerURL = (document.getElementById('uploadWorkBanner')?.value || '').trim();
       const bannerURL = rawBannerURL ? safeImageSource(rawBannerURL) : '';
       if (rawBannerURL && !bannerURL) { showToast('URL banner harus menggunakan http:// atau https:// yang valid.'); return; }
-      if (!title || !teaser || cats.length === 0 || !coverURL) { showToast('Lengkapi field *'); return; }
+      if (!title || !teaser || cats.length === 0 || !coverURL || !tags.length) { showToast('Lengkapi field *'); return; }
       if (teaser.length > 150) { showToast('Teaser max 150'); return; }
-      if (type === 'komik' && !tags.length) { showToast('Komik wajib pilih 1 tag'); return; }
+      if (!tags.length) { showToast('Pilih 1 Tipe Karya'); return; }
       const btn = document.getElementById('uploadSubmit');
       btn.disabled = true; btn.innerHTML = '<span class="uploading-spinner"></span>Menyimpan...';
       try {
@@ -9839,9 +9834,9 @@ async function renderAdminPanel(container) {
       const category = cats.join(', ');
       const desc = document.getElementById('adminUploadDesc').value.trim();
       const coverURL = getCoverValue('adminUploadCover');
-      if (!title || !teaser || cats.length === 0 || !coverURL) { showToast('Lengkapi'); return; }
+      if (!title || !teaser || cats.length === 0 || !coverURL || !tags.length) { showToast('Lengkapi'); return; }
       const tags = getSelectedCats('adminUploadTags');
-      if (type === 'komik' && !tags.length) { showToast('Komik wajib pilih 1 tag'); return; }
+      if (!tags.length) { showToast('Pilih 1 Tipe Karya'); return; }
       const newAdminWorkRef = await addDoc(collection(db,'works'), {
         title, teaser, type, category, tags, description: desc, coverURL, bannerURL: (document.getElementById('adminUploadBanner')?.value || '').trim(), status: 'publish',
         authorId: currentUser?.uid || 'admin', authorName: userProfile?.username || 'Admin',
