@@ -4951,7 +4951,9 @@ async function initAuth() {
       }, err => console.error('[KomiNovel] Sinkronisasi profil gagal:', err));
       if (typeof updateCreatorNavVisibility === 'function') updateCreatorNavVisibility();
       await loadCustomCategories();
-      await loadAllUsersCache();
+      // Jangan tahan halaman utama hanya untuk mengambil seluruh koleksi users.
+      // Cache pengguna dilengkapi di latar belakang; profil sendiri sudah tersedia di atas.
+      loadAllUsersCache().catch(err => console.warn('[KomiNovel] Cache pengguna dimuat di latar belakang:', err));
       loadNotifState();
       updateBadges();
       startNotifListeners();
@@ -4967,7 +4969,8 @@ async function initAuth() {
       if (v111NotifUnsub) { try { v111NotifUnsub(); } catch(e){} v111NotifUnsub = null; }
       if (usersCacheUnsub) { try { usersCacheUnsub(); } catch(e){} usersCacheUnsub = null; }
       await loadCustomCategories();
-      await loadAllUsersCache();
+      // Pengunjung tetap bisa membuka halaman tanpa menunggu seluruh data pengguna.
+      loadAllUsersCache().catch(err => console.warn('[KomiNovel] Cache pengguna dimuat di latar belakang:', err));
       loadNotifState();
       updateBadges();
       startNotifListeners();
@@ -5684,11 +5687,10 @@ async function renderPage() {
     return;
   }
 
-  // Halaman /admin dan /muan tidak perlu memuat cache seluruh pengguna.
-  // Data pengguna baru dimuat untuk halaman publik yang memang memerlukannya.
+  // Cache seluruh pengguna tidak boleh memblokir render halaman, terutama reader.
+  // Nama/atribut kreator akan terisi dari cache saat tersedia; data inti karya tetap dimuat normal.
   if (hash !== 'muan' && Object.keys(usersCache).length === 0) {
-    // Tunggu maksimal 1,5 detik; sisanya lanjut di latar belakang.
-    await Promise.race([loadAllUsersCache(), new Promise(r => setTimeout(r, 1500))]);
+    loadAllUsersCache().catch(err => console.warn('[KomiNovel] Cache pengguna dimuat di latar belakang:', err));
   }
 
   if (isMaintenanceBlocked()) {
