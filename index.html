@@ -5684,10 +5684,11 @@ async function renderPage() {
     return;
   }
 
-  // Jangan tahan navigasi halaman/reader hanya untuk menunggu cache seluruh pengguna.
-  // Cache pengguna dimuat di latar belakang; reader dapat langsung mengambil data karya.
+  // Halaman /admin dan /muan tidak perlu memuat cache seluruh pengguna.
+  // Data pengguna baru dimuat untuk halaman publik yang memang memerlukannya.
   if (hash !== 'muan' && Object.keys(usersCache).length === 0) {
-    loadAllUsersCache().catch(err => console.warn('[KomiNovel] Cache pengguna dimuat di latar belakang:', err));
+    // Tunggu maksimal 1,5 detik; sisanya lanjut di latar belakang.
+    await Promise.race([loadAllUsersCache(), new Promise(r => setTimeout(r, 1500))]);
   }
 
   if (isMaintenanceBlocked()) {
@@ -7496,14 +7497,64 @@ function formatPublicationDate(value) {
   }).format(date) + ' WIB';
 }
 
+// Batas waktu untuk pembacaan Firebase di halaman reader agar UI tidak
+// tertahan pada skeleton selamanya ketika koneksi/database tidak merespons.
+function knReaderReadWithTimeout(promise, label, timeoutMs = 15000) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label + ' melewati batas waktu. Periksa koneksi internet atau Firebase lalu coba lagi.')), timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
+function knShowReaderLoadError(container, message) {
+  if (!container) return;
+  container.innerHTML = `
+    <div class="card-bg rounded-2xl p-6 md:p-8 text-center" role="alert">
+      <div class="text-amber-400 text-4xl mb-3"><i class="fas fa-wifi"></i></div>
+      <h2 class="text-lg font-black text-white mb-2">Karya belum berhasil dimuat</h2>
+      <p class="text-sm text-slate-400 mb-5">${escHtml(message || 'Koneksi ke server belum merespons.')}</p>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button type="button" onclick="renderPage()" class="px-5 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-black font-bold">Coba Lagi</button>
+        <button type="button" onclick="navTo('home')" class="px-5 py-2 rounded-full bg-slate-700 hover:bg-slate-600 text-white font-bold">Kembali ke Beranda</button>
+      </div>
+    </div>`;
+}
+
 async function renderReader(container, novelId, chapterId = null) {
   try { window.speechSynthesis?.cancel(); } catch(e) {}
   if (!novelId) { container.innerHTML = '<p>Karya tidak ditemukan</p>'; return; }
   // Ambil karya & daftar chapter SEKALIGUS (sebelumnya satu per satu)
   // Chapter baru diambil SETELAH cek nonpublish (agar gambar/teks tidak bocor ke non-manager)
-  const workSnap = await getDoc(doc(db, 'works', novelId));
+  let workSnap;
+  try {
+    workSnap = await knReaderReadWithTimeout(getDoc(doc(db, 'works', novelId)), 'Memuat data karya');
+  } catch (error) {
+    console.error('[KomiNovel] Gagal memuat data karya:', error);
+    knShowReaderLoadError(container, error?.message || 'Data karya gagal diambil dari server.');
+    return;
+  }
   if (!workSnap.exists()) { container.innerHTML = '<p class="text-red-400">Karya tidak ditemukan.</p>'; return; }
   const work = { id: workSnap.id, ...workSnap.data() };
+  if (work.authorId) {
+    try {
+      const cachedAuthor = usersCache[work.authorId];
+      const authorSnap = cachedAuthor ? { exists: () => true, data: () => cachedAuthor } : await getDoc(doc(db,'users',work.authorId));
+      if (authorSnap.exists()) {
+        const author = authorSnap.data();
+        work.authorName = author.username || work.authorName;
+        work.authorPhotoURL = author.photoURL || '';
+        work.authorSosmed = author.sosmed || {};
+        work.authorLevel = author.level || 1;
+        work.authorFollowerCount = author.followerCount || 0;
+        work.authorRoles = author.roles || (author.role ? [author.role] : []);
+        work.featuredCreator = author.featuredCreator === true;
+      }
+    } catch(e) {}
+  }
+
   if (isTakedown(work)) { container.innerHTML = takedownBanner(work); return; }
 
   const collabEntry = currentUser && (work.collaboratorAccess || {})[currentUser.uid];
@@ -7519,44 +7570,18 @@ async function renderReader(container, novelId, chapterId = null) {
     return;
   }
 
-  // Data chapter dan profil kreator diambil bersamaan agar tidak menambah waktu tunggu berurutan.
-  const authorPromise = (async () => {
-    if (!work.authorId) return;
-    try {
-      const cachedAuthor = usersCache[work.authorId];
-      const authorSnap = cachedAuthor
-        ? { exists: () => true, data: () => cachedAuthor }
-        : await getDoc(doc(db, 'users', work.authorId));
-      if (authorSnap.exists()) {
-        const author = authorSnap.data();
-        work.authorName = author.username || work.authorName;
-        work.authorPhotoURL = author.photoURL || '';
-        work.authorSosmed = author.sosmed || {};
-        work.authorLevel = author.level || 1;
-        work.authorFollowerCount = author.followerCount || 0;
-        work.authorRoles = author.roles || (author.role ? [author.role] : []);
-        work.featuredCreator = author.featuredCreator === true;
-      }
-    } catch (e) { console.warn('[KomiNovel] Profil kreator gagal dimuat:', e); }
-  })();
-
-  const chaptersPromise = getDocs(
-    query(collection(db, 'works', novelId, 'chapters'), orderBy('number', 'asc'))
-  );
-  const [chaptersSnap] = await Promise.all([chaptersPromise, authorPromise]);
-  const chapters = [];
-  chaptersSnap.forEach(d => {
-    const ch = { id: d.id, ...d.data() };
-    const releaseAt = ch.releaseAt?.toDate ? ch.releaseAt.toDate() : (ch.releaseAt ? new Date(ch.releaseAt) : null);
-    const isDue = !!(releaseAt && releaseAt.getTime() <= Date.now());
-    const canSeeScheduled = canManage || !releaseAt || isDue || ch.releaseStatus === 'published';
-    if (isDue && ch.releaseStatus === 'scheduled') {
-      updateDoc(doc(db, 'works', novelId, 'chapters', ch.id), {
-        releaseStatus: 'published', publishedAt: serverTimestamp()
-      }).catch(() => {});
-    }
-    if (canSeeScheduled) chapters.push(ch);
-  });
+  let chaptersSnap;
+  try {
+    chaptersSnap = await knReaderReadWithTimeout(
+      getDocs(query(collection(db, 'works', novelId, 'chapters'), orderBy('number', 'asc'))),
+      'Memuat daftar chapter'
+    );
+  } catch (error) {
+    console.error('[KomiNovel] Gagal memuat daftar chapter:', error);
+    knShowReaderLoadError(container, error?.message || 'Daftar chapter gagal diambil dari server.');
+    return;
+  }
+  const chapters = []; chaptersSnap.forEach(d => { const ch={ id:d.id, ...d.data() }; const releaseAt=ch.releaseAt?.toDate ? ch.releaseAt.toDate() : (ch.releaseAt ? new Date(ch.releaseAt) : null); const isDue=!!(releaseAt && releaseAt.getTime()<=Date.now()); const canSeeScheduled=canManage || !releaseAt || isDue || ch.releaseStatus==='published'; if(isDue && ch.releaseStatus==='scheduled') updateDoc(doc(db,'works',novelId,'chapters',ch.id),{releaseStatus:'published',publishedAt:serverTimestamp()}).catch(()=>{}); if(canSeeScheduled) chapters.push(ch); });
   let currentChapter = null;
   if (chapterId) currentChapter = chapters.find(c => c.id === chapterId);
   else if (chapters.length > 0) {
