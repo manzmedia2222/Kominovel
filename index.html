@@ -2899,9 +2899,11 @@ function buildUserTags(profile, userId) {
   return getRoleTagsForUid(uid, profile);
 }
 
-function statusLabel(isTamat) {
-  return isTamat 
-    ? '<span class="tamat-tag absolute top-2 right-2">TAMAT</span>' 
+function statusLabel(isTamat, isTD = false) {
+  // Karya takedown hanya menampilkan badge TAKEDOWN, tanpa status tamat/berlanjut.
+  if (isTD) return '';
+  return isTamat
+    ? '<span class="tamat-tag absolute top-2 right-2">TAMAT</span>'
     : '<span class="berlanjut-tag absolute top-2 right-2">BERLANJUT</span>';
 }
 function workStatusBadge(work) {
@@ -6543,7 +6545,7 @@ async function renderHome(container) {
 
   const homeType = currentContentType;
   const q=query(collection(db,'works'),where('type','==',homeType));
-  let initialLoad=true, lastKnownIds=new Set();
+  let initialLoad=true, lastKnownIds=new Set(), lastRenderedSearch=null;
 
   const renderHero = (allWorks) => {
     const hero=document.getElementById('homeHero');
@@ -6623,7 +6625,9 @@ async function renderHome(container) {
       });
     });
 
-    let published=allWorks.filter(w=>!isNonPublish(w)&&!isTakedown(w));
+    // Saat pencarian aktif, sertakan karya yang di-takedown agar judulnya
+    // tetap dapat ditemukan. Di luar pencarian, karya takedown tetap disembunyikan.
+    let published=allWorks.filter(w=>!isNonPublish(w)&&(!isTakedown(w)||!!currentSearch));
     let nonpublished=allWorks.filter(w=>isNonPublish(w)&&!isTakedown(w));
     if(currentSearch){
       published=published.filter(w=>searchMatchesWork(w,currentSearch));
@@ -6632,10 +6636,12 @@ async function renderHome(container) {
 
     const cachedIds=getCacheWorkIds(popularCache,currentContentType);
     const cachedMap=new Map(cachedIds.map((id,i)=>[id,i]));
-    let populer=cachedIds.length
-      ? cachedIds.map(id=>published.find(w=>w.id===id)).filter(Boolean)
-      : [...published].sort((a,b)=>((b.views||0)-(a.views||0))+((b.likes||0)-(a.likes||0))*2);
-    if(!cachedIds.length) populer=populer.slice(0,10);
+    let populer=currentSearch
+      ? [...published].sort((a,b)=>((b.views||0)-(a.views||0))+((b.likes||0)-(a.likes||0))*2)
+      : cachedIds.length
+        ? cachedIds.map(id=>published.find(w=>w.id===id)).filter(Boolean)
+        : [...published].sort((a,b)=>((b.views||0)-(a.views||0))+((b.likes||0)-(a.likes||0))*2);
+    if(!cachedIds.length || currentSearch) populer=populer.slice(0,10);
     const baru=[...published].sort((a,b)=>(b.createdAt?.toDate?.()?.getTime?.()||0)-(a.createdAt?.toDate?.()?.getTime?.()||0)).slice(0,10);
     const searchList=document.getElementById('trendingSearchList');
     const items=searchCache?.items||[];
@@ -6659,12 +6665,12 @@ async function renderHome(container) {
     document.getElementById('sectionPopulerMinggu').style.display='';
     document.getElementById('sectionBaru').style.display='';
 
-    if(structureChanged||initialLoad){
+    if(structureChanged||initialLoad||currentSearch!==lastRenderedSearch){
       weeklyTrack.innerHTML=populer.map((w,i)=>renderSlideCard(w,i,newIds)).join('')||'<p class="text-slate-500 text-xs italic px-2">Belum ada karya populer minggu ini.</p>';
       baruTrack.innerHTML=baru.map((w,i)=>renderSlideCard(w,i,newIds)).join('')||'<p class="text-slate-500 text-xs italic px-2">Belum ada karya baru.</p>';
       currentWorksOrder=order;
       currentWorksData={};allWorks.forEach(w=>currentWorksData[w.id]=w);
-      lastKnownIds=new Set(order);initialLoad=false;
+      lastKnownIds=new Set(order);lastRenderedSearch=currentSearch;initialLoad=false;
       attachSlideNav('weeklyPrev','weeklyNext','weeklyTrack');
       attachSlideNav('baruPrev','baruNext','baruTrack');
     } else {
@@ -6784,7 +6790,7 @@ function renderSlideCard(work, idx, newIds = new Set()) {
         <div class="h-36 md:h-44 bg-slate-800 flex items-center justify-center overflow-hidden relative">
           ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover ${isTD ? 'grayscale opacity-40' : isNP ? 'grayscale opacity-70' : ''}" onerror="this.style.display='none';">` : `<i class="fas fa-image text-4xl text-slate-600"></i>`}
           ${workStatusBadge(work)}
-          ${statusLabel(work.isTamat)}
+          ${statusLabel(work.isTamat, isTD)}
           ${resumeBadge}
           ${coverTags(work, 'text-[9px]')}
           ${reportBadge}
@@ -6873,7 +6879,7 @@ function renderWorkList(container, works, newIds = new Set(), skipAnim = false) 
       <div class="h-40 md:h-48 bg-slate-800 flex items-center justify-center overflow-hidden relative">
         ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover ${isTD ? 'grayscale opacity-40' : isNP ? 'grayscale opacity-70' : ''}" onerror="this.style.display='none';">` : `<i class="fas fa-image text-5xl text-slate-600"></i>`}
         ${workStatusBadge(work)}
-        ${statusLabel(work.isTamat)}
+        ${statusLabel(work.isTamat, isTD)}
         ${resumeBadge}
         ${coverTags(work)}
         ${reportBadge}
@@ -7641,7 +7647,7 @@ async function renderReader(container, novelId, chapterId = null) {
         <div class="flex flex-col md:flex-row gap-4 md:gap-6">
           <div class="w-full md:w-48 h-64 bg-slate-800 rounded-xl overflow-hidden flex-shrink-0 relative">
             ${work.coverURL ? `<img src="${safeImageAttr(work.coverURL, false)}" class="w-full h-full object-cover cover-clickable" onclick="window.showImgFullscreen('${escAttr(safeImageSource(work.coverURL))}','Sampul: ${escAttr(work.title)}')" onerror="this.style.display='none';">` : `<div class="flex items-center justify-center h-full"><i class="fas fa-image text-5xl text-slate-600"></i></div>`}
-            ${statusLabel(work.isTamat)}
+            ${statusLabel(work.isTamat, isTD)}
             ${coverTags(work, 'text-xs')}
           </div>
           <div class="flex-1">
@@ -10250,4 +10256,3 @@ function initGlobalReleaseNotifications(){
 #readingArea .reader-images img:hover,#readingArea .novel-chapter-text img:hover{transform:none!important;scale:1!important;box-shadow:none!important;}
 </style>
 </body>
-l
